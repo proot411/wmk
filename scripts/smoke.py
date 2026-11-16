@@ -11,21 +11,48 @@ from watermark_core.quality import quality_report
 
 
 def make_test_image(w=768, h=768, seed=7):
+    """Synthetic photo-like test image.
+
+    Built to have a similar *low-frequency DCT energy distribution* to a real
+    photograph.  The embedder normalises every coefficient by
+    ``S = sqrt(sum of low-band AC energy)`` and skips blocks with ``S`` below
+    ``S_MIN``; an image made only of large smooth gradients or only of fine
+    noise has almost no usable blocks and cannot carry a frame at all.  So the
+    generator combines:
+
+    * large-scale smooth structure (the broad tonal variation of a photo),
+    * mid-scale texture at ~11-17 px, which is what actually populates the
+      low-band AC coefficients the watermark rides on,
+    * soft-edged shapes and mild grain for realism.
+    """
     rng = np.random.default_rng(seed)
     yy, xx = np.mgrid[0:h, 0:w].astype(np.float64)
     img = np.zeros((h, w, 3), np.float64)
-    img[..., 0] = 128 + 60 * np.sin(xx / 37.0) * np.cos(yy / 53.0)
+
+    # large-scale tonal variation
+    img[..., 0] = 128 + 55 * np.sin(xx / 37.0) * np.cos(yy / 53.0)
     img[..., 1] = 120 + 50 * np.cos(xx / 71.0 + yy / 41.0)
-    img[..., 2] = 130 + 55 * np.sin((xx + yy) / 61.0)
-    # textured region (noise blurred) to mimic photo detail
-    noise = rng.normal(0, 40, (h, w))
-    noise = cv2.GaussianBlur(noise, (0, 0), 2.0)
+    img[..., 2] = 130 + 50 * np.sin((xx + yy) / 61.0)
+
+    # mid-scale texture: the source of low-band AC energy (S)
+    img += (26.0 * np.sin(xx / 13.0) * np.cos(yy / 17.0))[..., None]
+    img += (21.0 * np.sin((xx + yy) / 11.0))[..., None]
+
+    # broad diagonal illumination ramp, like a lit wall
+    img += (35.0 * ((xx / w) * 0.6 + (yy / h) * 0.4))[..., None]
+
+    # soft-edged shapes (mid-scale structure, gentle edges)
+    cv2.ellipse(img, (240, 260), (200, 150), 20, 0, 360, (40, 60, 200), -1)
+    cv2.ellipse(img, (540, 500), (170, 140), -15, 0, 360, (230, 200, 60), -1)
+    img = cv2.GaussianBlur(img, (0, 0), 2.0)
+
+    # mild grain, kept below the busy-block threshold
+    noise = cv2.GaussianBlur(rng.normal(0, 45, (h, w)), (0, 0), 2.0)
     img += noise[..., None]
-    # a couple of sharp shapes
-    cv2.rectangle(img, (80, 90), (300, 260), (40, 60, 200), -1)
-    cv2.circle(img, (520, 480), 130, (230, 200, 60), -1)
+
     img8 = np.clip(img, 0, 255).astype(np.uint8)
-    cv2.putText(img8, "WMK", (400, 120), cv2.FONT_HERSHEY_SIMPLEX, 3, (255, 255, 255), 6)
+    cv2.putText(img8, "WMK", (400, 140), cv2.FONT_HERSHEY_SIMPLEX, 3,
+                (255, 255, 255), 6)
     return img8
 
 
