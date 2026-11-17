@@ -13,6 +13,7 @@ import subprocess
 import sys
 
 import cv2
+import numpy as np
 import pytest
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "..", "core"))
@@ -26,7 +27,13 @@ pytestmark = pytest.mark.skipif(
 
 CLIP_FRAMES = 48
 CLIP_FPS = 24
-CLIP_W, CLIP_H = 320, 240
+# 640x480, not 320x240: the frame layout needs several block votes per
+# position group (L3=600 for this payload).  At 320x240 there are only
+# 1200 blocks -> <=2 votes per position even with every block valid, which
+# is below what Reed-Solomon can repair once JPEG/x264 damage is added -
+# a structural floor, not a tuning issue.  640x480 gives 8 votes/position
+# and still exercises every transform on a small clip.
+CLIP_W, CLIP_H = 640, 480
 
 
 def _ffmpeg(args: list[str]) -> None:
@@ -52,7 +59,7 @@ def photo_path() -> str:
 
 @pytest.fixture(scope="module")
 def clip(tmp_path_factory, photo_path) -> str:
-    """48-frame 320x240 MP4 with a real sine-wave audio track."""
+    """48-frame 640x480 MP4 with a real sine-wave audio track."""
     td = tmp_path_factory.mktemp("vid")
     out = str(td / "sample.mp4")
     img = cv2.imread(photo_path)
@@ -65,7 +72,7 @@ def clip(tmp_path_factory, photo_path) -> str:
     for i in range(CLIP_FRAMES):
         dx = int(8 * (i / CLIP_FRAMES - 0.5))
         dy = int(6 * (i / CLIP_FRAMES - 0.5))
-        M = [[1, 0, dx], [0, 1, dy]]
+        M = np.array([[1, 0, dx], [0, 1, dy]], dtype=np.float32)
         shifted = cv2.warpAffine(resized, M, (CLIP_W, CLIP_H))
         cv2.imwrite(os.path.join(frames_dir, f"f{i:03d}.png"), shifted)
     _ffmpeg([

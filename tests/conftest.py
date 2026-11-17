@@ -11,19 +11,31 @@ import pytest
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "core"))
 
+from watermark_core import crypto  # noqa: E402
 from watermark_core.payload import Payload  # noqa: E402
 
 REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 PHOTO_DIR = os.path.join(REPO_ROOT, "examples", "photos")
 
 #: Canonical identity payload used by every test (mirrors scripts/e2e.py).
-PAYLOAD = Payload(
-    owner="cuties :3",
-    website="https://example.com",
-    socials=["https://social.example/user", "https://fb.example/cuties"],
-    email="contact@example.com",
-    message="please dont steal my art",
-    identifier="id-001",
+#:
+#: It is signed once per test run with an ephemeral key so the robustness
+#: battery can assert that the signature *survives* every transform, and the
+#: false-positive controls can assert that it does not verify where it must
+#: not.  The private key never leaves this process and is never written down;
+#: tests that need their own key (re-signing, wrong-key rejection) generate
+#: one themselves.  264 bytes signed, well under payload.MAX_PAYLOAD_BYTES.
+_SIGNING_KEY = crypto.generate_keypair()
+PAYLOAD = crypto.sign_payload(
+    Payload(
+        owner="cuties :3",
+        website="https://example.com",
+        socials=["https://social.example/user", "https://fb.example/cuties"],
+        email="contact@example.com",
+        message="please dont steal my art",
+        identifier="id-001",
+    ),
+    _SIGNING_KEY.private_pem,
 )
 
 

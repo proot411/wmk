@@ -1,0 +1,116 @@
+[
+  {
+    "ber": 0.0,
+    "case": "pristine",
+    "confidence": 0.9998,
+    "decode_seconds": 6.97,
+    "embed_seconds": 0.095,
+    "error": null,
+    "found": true,
+    "matched": true,
+    "photo": "p1015.jpg",
+    "psnr": 33.12,
+    "signature_valid": true,
+    "size": [
+      768,
+      1024
+    ],
+    "ssim": 0.969,
+    "valid_fraction": 0.4039
+  },
+  {
+    "ber": 0.0,
+    "case": "jpeg95",
+    "confidence": 0.9992,
+    "decode_seconds": 6.77,
+    "embed_seconds": 0.095,
+    "error": null,
+    "found": true,
+    "matched": true,
+    "photo": "p1015.jpg",
+    "psnr": 33.0,
+    "signature_valid": true,
+    "size": [
+      768,
+      1024
+    ],
+    "ssim": 0.9661,
+    "valid_fraction": 0.4049
+  },
+  {
+    "ber": 0.01506,
+    "case": "jpeg70",
+    "confidence": 0.9064,
+    "decode_seconds": 7.52,
+    "embed_seconds": 0.095,
+    "error": null,
+    "found": true,
+    "matched": true,
+    "photo": "p1015.jpg",
+    "psnr": 32.17,
+    "signature_valid": true,
+    "size": [
+      768,
+      1024
+    ],
+    "ssim": 0.9587,
+    "valid_fraction": 0.3604
+  },
+  {
+    "ber": 0.49934,
+    "case": "crop10",
+    "confidence": 0.9996,
+    "decode_seconds": 5.87,
+    "embed_seconds": 0.095,
+    "error": null,
+    "found": true,
+    "matched": true,
+    "photo": "p1015.jpg",
+    "psnr": 33.16,
+    "signature_valid": true,
+    "size": [
+      692,
+      922
+    ],
+    "ssim": 0.9681,
+    "valid_fraction": 0.4048
+  },
+  {
+    "ber": 0.0,
+    "case": "bright+30",
+    "confidence": 0.9976,
+    "decode_seconds": 7.36,
+    "embed_seconds": 0.095,
+    "error": null,
+    "found": true,
+    "matched": true,
+    "photo": "p1015.jpg",
+    "psnr": 18.8,
+    "signature_valid": true,
+    "size": [
+      768,
+      1024
+    ],
+    "ssim": 0.8633,
+    "valid_fraction": 0.4007
+  },
+  {
+    "ber": 0.00472,
+    "case": "noise8",
+    "confidence": 0.9548,
+    "decode_seconds": 7.16,
+    "embed_seconds": 0.095,
+    "error": null,
+    "found": true,
+    "matched": true,
+    "photo": "p1015.jpg",
+    "psnr": 28.5,
+    "signature_valid": true,
+    "size": [
+      768,
+      1024
+    ],
+    "ssim": 0.7083,
+    "valid_fraction": 0.4045
+  }
+]

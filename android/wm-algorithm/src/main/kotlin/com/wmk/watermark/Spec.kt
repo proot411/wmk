@@ -74,9 +74,9 @@ object Spec {
 
     // -------------------------------------------------------- QIM parameters
     const val DELTA = 0.17
-    const val S_MIN = 60.0
-    const val T_BUSY_ENC = 80.0
-    const val T_BUSY_DEC = 80.0
+    const val S_MIN = 45.0
+    const val T_BUSY_ENC = 120.0
+    const val T_BUSY_DEC = 120.0
     const val ERASURE_SOFT = 0.08
     const val SYNC_THRESHOLD = 0.10
 

@@ -66,15 +66,41 @@ def test_no_false_positive_on_flat_image():
 
 
 def test_signed_payload_does_not_verify_on_other_image(payload, first_photo_img):
-    """A signature extracted from image A must not validate against image B.
+    """A payload extracted from image B must never validate as image A.
 
-    Guards against a verifier that only checks the signature TLV in isolation.
+    Guards against a verifier that only checks the signature TLV in
+    isolation (ignoring which identity the signature claims).  Image A
+    carries the canonical signed identity; image B carries a *different*
+    identity signed under a *different* key.  B must decode cleanly - this
+    is not a robustness test - but it must not be mistakable for A.
+
+    Note: cyclically shifting A (e.g. ``np.roll``) is NOT a valid way to
+    build "other" content: a whole-block translation is exactly what the
+    decoder's shift search absorbs by design, so the same identity and
+    signature correctly come back.
     """
-    wm, _ = embed_array(first_photo_img, payload)
-    other = np.roll(wm, 64, axis=0)
-    res = decode_array(other, auto=True)
-    if res.found and res.verify is not None and res.verify.has_signature:
-        # If a payload did come back from shifted content it must not both
-        # match the identity and verify - one of the two has to give.
-        matched = res.payload is not None and res.payload.identifier == payload.identifier
-        assert not (matched and res.verify.valid)
+    from watermark_core import crypto
+    from watermark_core.payload import Payload
+
+    other = Payload(
+        owner="someone else",
+        website="https://other.example",
+        email="other@example.com",
+        message="not yours",
+        identifier="id-999",
+    )
+    key_b = crypto.generate_keypair()
+    wm_b, _ = embed_array(first_photo_img, crypto.sign_payload(other, key_b.private_pem))
+
+    res = decode_array(wm_b, auto=True)
+    assert res.found and res.payload is not None, f"B must decode: {res.error}"
+    matched = res.payload.identifier == payload.identifier
+    verifies = res.verify is not None and res.verify.valid
+    assert not (matched and verifies), "image B validated as image A"
+
+    # Sanity: A itself still decodes to A with a valid signature.
+    wm_a, _ = embed_array(first_photo_img, payload)
+    res_a = decode_array(wm_a, auto=True)
+    assert res_a.found and res_a.payload is not None
+    assert res_a.payload.identifier == payload.identifier
+    assert res_a.verify is not None and res_a.verify.valid

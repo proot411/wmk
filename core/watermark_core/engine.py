@@ -177,6 +177,29 @@ def group_soft(ex: SoftExtract, L: int) -> tuple[np.ndarray, np.ndarray]:
     return A, cnt
 
 
+def _group_accum(
+    W: np.ndarray, V: np.ndarray, n_blocks: int, w8: int, L: int
+) -> tuple[np.ndarray, np.ndarray]:
+    """``group_soft`` over soft summed across frames.
+
+    ``W[ch, j]`` is the soft value of block ``j`` summed over frames (zero
+    where the block was invalid in a frame) and ``V[j]`` counts how many
+    frames had block ``j`` valid, so ``cnt[r]`` becomes the total number of
+    (frame, block) votes for position group ``r`` - exactly the temporal
+    average of the per-frame extraction.
+    """
+    if L % spec.BITS_PER_BLOCK != 0:
+        raise EngineError("L not divisible by bits-per-block")
+    L3 = L // spec.BITS_PER_BLOCK
+    j = np.arange(n_blocks)
+    r = ((j // w8) * spec.Q_STRIDE + (j % w8)) % L3
+    A = np.zeros((spec.N_CHANNELS, L3), dtype=np.float64)
+    for ch in range(spec.N_CHANNELS):
+        A[ch] = np.bincount(r, weights=W[ch], minlength=L3)
+    cnt = np.bincount(r, weights=V, minlength=L3)
+    return A, cnt
+
+
 def sync_scores(A: np.ndarray, cnt: np.ndarray, L: int) -> np.ndarray:
     """Circular cross-correlation of the averaged soft stream with the sync.
 
@@ -229,6 +252,8 @@ class EngineResult:
     shift: int = 0
     error: str | None = None
     attempts: int = 0
+    #: Per-frame sync confidence at the winning config (temporal decode only).
+    frame_confidences: list[float] = field(default_factory=list)
 
 
 def _normalize_score(score: float, soft_prefix: np.ndarray) -> float:
@@ -414,6 +439,149 @@ def decode_y(
                 offset=(dx, dy),
                 shift=s_best,
                 attempts=attempts,
+            )
+        if first_error is None:
+            first_error = err  # keep the failure reason of the best candidate
+
+    if first_error is not None:
+        last_error = first_error
+    return EngineResult(
+        found=False,
+        confidence=best_norm,
+        error=last_error,
+        attempts=attempts,
+    )
+
+
+def _frame_norms(
+    frames: Sequence[np.ndarray],
+    b: int,
+    dx: int,
+    dy: int,
+    s: int,
+    s_min: float,
+    t_busy: float,
+) -> list[float]:
+    """Sync confidence of each frame alone at the winning config (diagnostics)."""
+    L = spec.frame_length(b)
+    out: list[float] = []
+    for f in frames:
+        Y = f if f.dtype == np.float64 else f.astype(np.float64)
+        try:
+            ex = extract_soft(Y, dx, dy, s_min=s_min, t_busy=t_busy)
+            A, cnt = group_soft(ex, L)
+            scores = sync_scores(A, cnt, L)
+            soft = softframe_from(A, cnt, L, s)
+            out.append(_normalize_score(float(scores[s]), soft[: spec.SYNC_BITS]))
+        except EngineError:
+            out.append(0.0)
+    return out
+
+
+def decode_y_temporal(
+    frames: Sequence[np.ndarray],
+    *,
+    s_min: float = spec.S_MIN,
+    t_busy: float = spec.T_BUSY_DEC,
+    sync_threshold: float = spec.SYNC_THRESHOLD,
+    top_k: int = 3,
+    b_candidates: Sequence[int] | None = None,
+) -> EngineResult:
+    """Decode a watermark from several aligned frames of the same content.
+
+    Temporal redundancy: every frame carries the full layout, but a single
+    small frame (e.g. 320x240 for a 121-byte payload) does not have enough
+    blocks to cover every frame position - some position groups receive zero
+    votes and read back as garbage no matter how the gates are tuned.  The
+    per-frame valid masks differ (content moves under the fixed block grid),
+    so summing the soft extraction across sampled frames fills those holes
+    and averages out per-frame noise as well.
+
+    Stage 1 ranks grid offsets on the first frame ((0, 0) is always tried:
+    that is the grid the encoder embeds on).  Stage 2 accumulates soft
+    across all frames at the surviving offsets.  Stage 3 decodes the
+    strongest combined candidates exactly like :func:`decode_y`.
+    """
+    if not frames:
+        return EngineResult(found=False, error="no frames decoded")
+    if b_candidates is None:
+        b_candidates = spec.ALLOWED_B
+
+    Y0 = frames[0] if frames[0].dtype == np.float64 else frames[0].astype(np.float64)
+    attempts = 0
+
+    # Stage 1: rank (offset, b) on one frame.
+    ranked = _search_config(Y0, b_candidates, s_min, top_k, t_busy)
+    attempts += 64 * len(b_candidates)
+    offsets: list[tuple[int, int]] = [(0, 0)]
+    for _score, _b, dx, dy, _ex in ranked:
+        if (dx, dy) not in offsets:
+            offsets.append((dx, dy))
+    offsets = offsets[: top_k + 1]
+
+    # Stage 2: accumulate soft across every frame at each surviving offset.
+    cands: list[tuple[float, int, int, int, np.ndarray, np.ndarray, int]] = []
+    for dx, dy in offsets:
+        W: np.ndarray | None = None
+        V: np.ndarray | None = None
+        n_blocks = w8 = 0
+        for f in frames:
+            Y = f if f.dtype == np.float64 else f.astype(np.float64)
+            try:
+                ex = extract_soft(Y, dx, dy, s_min=s_min, t_busy=t_busy)
+            except EngineError:
+                W = None
+                break
+            if W is None:
+                W = np.zeros_like(ex.soft)
+                V = np.zeros(ex.n_blocks, dtype=np.float64)
+                n_blocks, w8 = ex.n_blocks, ex.w8
+            elif ex.n_blocks != n_blocks:
+                W = None  # ragged frames: cannot accumulate
+                break
+            W += ex.soft
+            V += ex.valid
+        if W is None or V is None:
+            continue
+        attempts += len(frames)
+        for b in b_candidates:
+            L = spec.frame_length(b)
+            if n_blocks * spec.BITS_PER_BLOCK < L:
+                continue
+            A, cnt = _group_accum(W, V, n_blocks, w8, L)
+            scores = sync_scores(A, cnt, L)
+            s_best = int(np.argmax(scores))
+            cands.append((float(scores[s_best]), b, dx, dy, A, cnt, s_best))
+
+    if not cands:
+        return EngineResult(found=False, error="image too small for search", attempts=attempts)
+    cands.sort(key=lambda t: -t[0])
+
+    # Stage 3: decode the strongest combined candidates.
+    last_error = "no watermark detected"
+    best_norm = 0.0
+    first_error: str | None = None
+    for score, b, dx, dy, A, cnt, s_best in cands[: max(top_k, 1)]:
+        L = spec.frame_length(b)
+        soft_full = softframe_from(A, cnt, L, s_best)
+        norm = _normalize_score(score, soft_full[: spec.SYNC_BITS])
+        best_norm = max(best_norm, norm)
+        if norm < sync_threshold:
+            last_error = "sync correlation below threshold"
+            continue
+        data, corrections, mean_soft, err = _try_parse(soft_full, b)
+        if err is None:
+            return EngineResult(
+                found=True,
+                confidence=norm,
+                payload_bytes=data,
+                rs_corrections=corrections,
+                mean_soft=mean_soft,
+                b=b,
+                offset=(dx, dy),
+                shift=s_best,
+                attempts=attempts,
+                frame_confidences=_frame_norms(frames, b, dx, dy, s_best, s_min, t_busy),
             )
         if first_error is None:
             first_error = err  # keep the failure reason of the best candidate

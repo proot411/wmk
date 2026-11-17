@@ -7,7 +7,7 @@ import kotlin.math.sin
  * Deterministic synthetic image with real mid-frequency texture.
  *
  * The embedder skips blocks whose low-band AC energy `S` is below `S_MIN`
- * (60) and blocks whose high-band energy exceeds `T_BUSY_ENC` (80), so a
+ * (45) and blocks whose high-band energy exceeds `T_BUSY_ENC` (120), so a
  * flat or purely noisy image carries no frame at all.  This generator builds
  * 14-24 px periodic components — the band that populates `S` — which is the
  * same recipe as the Python smoke image (`scripts/smoke.py`).

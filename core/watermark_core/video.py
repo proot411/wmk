@@ -13,8 +13,9 @@ Pipeline (encode)::
     both --ffmpeg--> output.mp4 (video re-encoded, audio stream copied)
 
 Decode averages the per-frame soft extraction over sampled frames, which is
-what makes trimming and frame drops survivable: any single surviving frame
-carries the full payload.
+what makes trimming and frame drops survivable: every frame carries a full
+copy of the payload, and the average fills the frame positions a single
+small picture cannot cover on its own.
 """
 from __future__ import annotations
 
@@ -308,72 +309,80 @@ def decode_video(
 
     Frames are sampled uniformly; ``max_frames`` bounds the work.  Because
     every frame carries the full payload, sampling a subset is enough and
-    survives trims and dropped frames.
+    survives trims and dropped frames.  The soft extraction is averaged
+    across the sampled frames (``engine.decode_y_temporal``): on small
+    frames a single picture cannot cover every frame position, so no one
+    frame alone would decode - the temporal average is what carries it.
     """
     _require_ffmpeg()
     info = probe(path)
     total = info.frames or 0
 
-    from . import image as image_mod  # noqa: F401  (kept for API symmetry)
-
-    sampled = 0
-    best: VideoDecodeResult | None = None
-    per_frame: list[dict[str, Any]] = []
-
     step = max(1, int(sample_every))
+    # Bound memory: at most ~192 MB of luma planes regardless of max_frames.
+    per_frame_bytes = max(1, info.width * info.height)
+    limit = max_frames if max_frames is not None else 300
+    limit = max(1, min(limit, (192 * 1024 * 1024) // per_frame_bytes))
+
+    ys: list[np.ndarray] = []
+    idxs: list[int] = []
     for idx, y in enumerate(read_yuv(path, info.width, info.height)):
         if idx % step:
             continue
-        if max_frames is not None and sampled >= max_frames:
+        if len(ys) >= limit:
             break
-        sampled += 1
-        Y = y.astype(np.float64)
-        res = engine.decode_y(Y, scales=(1.0,), angles=(0.0,))
-        per_frame.append(
-            {
-                "frame": idx,
-                "found": bool(res.found),
-                "confidence": round(res.confidence, 4),
-                "error": res.error,
-            }
+        ys.append(y)
+        idxs.append(idx)
+
+    if not ys:
+        return VideoDecodeResult(
+            found=False, frames_sampled=0, frames_total=total,
+            per_frame=[], error="no frames decoded",
         )
-        if res.found and res.payload_bytes is not None:
-            try:
-                pl = Payload.parse(res.payload_bytes)
-            except PayloadError as exc:
-                per_frame[-1]["error"] = f"payload parse: {exc}"
-                continue
-            from . import crypto
 
-            vres = crypto.verify_payload_bytes(pl.raw, provided_pubkey)
+    res = engine.decode_y_temporal(ys)
+
+    threshold = spec.SYNC_THRESHOLD
+    per_frame = [
+        {
+            "frame": idx,
+            "found": bool(res.found and conf >= threshold),
+            "confidence": round(conf, 4),
+            "error": None,
+        }
+        for idx, conf in zip(idxs, res.frame_confidences)
+    ]
+
+    if res.found and res.payload_bytes is not None:
+        try:
+            pl = Payload.parse(res.payload_bytes)
+        except PayloadError as exc:
             return VideoDecodeResult(
-                found=True,
-                confidence=res.confidence,
-                payload=pl,
-                payload_bytes=pl.raw,
-                verify=vres,
-                frames_sampled=sampled,
-                frames_total=total,
-                per_frame=per_frame,
-                error=None if vres.valid else vres.error,
+                found=False, confidence=res.confidence,
+                frames_sampled=len(ys), frames_total=total,
+                per_frame=per_frame, error=f"payload parse: {exc}",
             )
-        if best is None:
-            best = VideoDecodeResult(
-                found=False,
-                confidence=res.confidence,
-                frames_sampled=sampled,
-                frames_total=total,
-                per_frame=per_frame,
-                error=res.error,
-            )
+        from . import crypto
 
-    if best is not None:
-        best.frames_sampled = sampled
-        best.per_frame = per_frame
-        return best
+        vres = crypto.verify_payload_bytes(pl.raw, provided_pubkey)
+        return VideoDecodeResult(
+            found=True,
+            confidence=res.confidence,
+            payload=pl,
+            payload_bytes=pl.raw,
+            verify=vres,
+            frames_sampled=len(ys),
+            frames_total=total,
+            per_frame=per_frame,
+            error=None if vres.valid else vres.error,
+        )
     return VideoDecodeResult(
-        found=False, frames_sampled=sampled, frames_total=total,
-        per_frame=per_frame, error="no frames decoded",
+        found=False,
+        confidence=res.confidence,
+        frames_sampled=len(ys),
+        frames_total=total,
+        per_frame=per_frame,
+        error=res.error,
     )
 
 

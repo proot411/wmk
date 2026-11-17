@@ -8,8 +8,13 @@ Crop semantics: ``cropP`` removes ``P`` **total** percent of each dimension
 """
 from __future__ import annotations
 
+from typing import Callable
+
 import cv2
 import numpy as np
+
+#: A distortion applied to any image (same parameters regardless of input).
+CaseFn = Callable[[np.ndarray], np.ndarray]
 
 #: JPEG qualities exercised by the suite.
 JPEG_QUALITIES = (95, 85, 70, 50)
@@ -79,24 +84,37 @@ def chain(wm: np.ndarray) -> np.ndarray:
     return im[mh:-mh, mw:-mw]
 
 
+def case_functions() -> dict[str, CaseFn]:
+    """The distortion battery as callables, keyed by report name.
+
+    Tests that need a *reference* image (the pristine source mapped to the
+    received image's geometry) run the same callable over both images, so
+    crops/resizes compare content-aligned pairs instead of mismatched
+    arrays.  ``transforms()`` is the image-dict view of this table.
+    """
+    out: dict[str, CaseFn] = {
+        "pristine": lambda im: im,
+        "png": png,
+        "webp95": lambda im: webp(im, 95),
+        "chain": chain,
+        f"bright+{BRIGHTNESS_BETA}": brightness,
+        f"noise{NOISE_SIGMA}": noise,
+        f"rot{int(ROTATION_DEG)}": rotation,
+    }
+    for q in JPEG_QUALITIES:
+        out[f"jpeg{q}"] = (lambda im, q=q: jpeg(im, q))
+    for f in RESIZE_FACTORS:
+        out[f"resize{int(f * 100)}"] = (lambda im, f=f: resize(im, f))
+    for pct in CROP_FRACTIONS:
+        out[f"crop{int(pct * 100)}"] = (lambda im, p=pct: crop(im, p))
+    for a in CONTRAST_ALPHAS:
+        out[f"contrast{a}"] = (lambda im, a=a: contrast(im, a))
+    return out
+
+
 def transforms(wm: np.ndarray) -> dict[str, np.ndarray]:
     """The full distortion battery, keyed by report name."""
-    out: dict[str, np.ndarray] = {}
-    for q in JPEG_QUALITIES:
-        out[f"jpeg{q}"] = jpeg(wm, q)
-    out["png"] = png(wm)
-    out["webp95"] = webp(wm, 95)
-    for f in RESIZE_FACTORS:
-        out[f"resize{int(f * 100)}"] = resize(wm, f)
-    for pct in CROP_FRACTIONS:
-        out[f"crop{int(pct * 100)}"] = crop(wm, pct)
-    out[f"bright+{BRIGHTNESS_BETA}"] = brightness(wm)
-    for a in CONTRAST_ALPHAS:
-        out[f"contrast{a}"] = contrast(wm, a)
-    out[f"noise{NOISE_SIGMA}"] = noise(wm)
-    out[f"rot{int(ROTATION_DEG)}"] = rotation(wm)
-    out["chain"] = chain(wm)
-    return out
+    return {k: fn(wm) for k, fn in case_functions().items() if k != "pristine"}
 
 
 def core_transforms(wm: np.ndarray) -> dict[str, np.ndarray]:

@@ -96,14 +96,22 @@ EMBED_POSITIONS: tuple[tuple[tuple[int, int], ...], ...] = tuple(
 # Spec constant: the decoder has no way to learn a different value.
 DELTA = 0.17
 # Blocks with S below this are not embedded (and rejected at decode).
-S_MIN = 60.0
+# Measured trade-off (signed 264-byte payload => frame L3=1272 groups):
+# the decoder needs ~40%+ of blocks valid or whole frame groups get zero
+# votes and read as garbage.  60 left 11% of groups dead (JPEG/crop
+# failures); 30-35 admitted near-flat blocks whose votes flip under JPEG
+# 70 (genuine bit errors 137 vs 50 at 45).  45/120 was the measured
+# configuration where every fast battery case recovers with a valid
+# signature (pristine, jpeg95/85/70, crop10, bright+30, noise8).
+S_MIN = 45.0
 # Busy-block thresholds: the encoder embeds only when busy <= T_BUSY_ENC;
-# the decoder reads blocks with busy <= T_BUSY_DEC (0.6x).  The asymmetric,
-# stricter decoder threshold prevents the decoder from reading confident
-# but wrong bits from encoder-skipped blocks after JPEG shrinks the
-# high-frequency estimator.
-T_BUSY_ENC = 80.0
-T_BUSY_DEC = 80.0  # keep identical: an asymmetric value trades garbage for lost samples
+# the decoder reads blocks with busy <= T_BUSY_DEC.  Both are 120: the
+# old 80/80 left too few valid blocks for the larger signed frame (dead
+# frame groups after JPEG 70 / crop).  Higher than 120 starts embedding
+# high-texture blocks whose mid-band votes flip under JPEG 70, and costs
+# ~3 dB PSNR without improving recovery.
+T_BUSY_ENC = 120.0
+T_BUSY_DEC = 120.0  # keep identical: an asymmetric value trades garbage for lost samples
 # Soft values below this mark bytes as erasures for the RS decoder.
 ERASURE_SOFT = 0.08
 

@@ -73,11 +73,14 @@ def test_embed_bytes_does_not_mutate_input(payload, first_photo_img):
 
 
 def test_signed_roundtrip_verifies(tmp_path, payload, first_photo_img, kp):
+    # the canonical payload arrives already signed (conftest); re-signing
+    # must build a fresh object under the new key, never mutate the input
+    before = payload.serialize()
     signed = crypto.sign_payload(payload, kp.private_pem)
     assert signed.has_signature
     assert signed.pubkey == kp.public_raw
-    # original payload untouched
-    assert payload.signature is None
+    assert payload.serialize() == before, "sign_payload mutated its input"
+    assert signed.pubkey != payload.pubkey  # re-signed under kp, not conftest's
 
     wm, _ = embed_array(first_photo_img, signed)
     res = decode_array(wm, provided_pubkey=kp.public_raw)
