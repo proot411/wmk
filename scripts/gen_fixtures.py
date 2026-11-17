@@ -201,6 +201,36 @@ def rs_json() -> dict:
                 "recovered_ok": ok,
                 "corrections": corrections,
             })
+
+    # combined: unknown errors at non-erasure positions + declared erasures
+    # (exercises the Forney-syndrome / Berlekamp-Massey path in rs_correct_msg)
+    for nsym, nchunks in ((32, 1), (64, 2)):
+        data = bytes(rng.integers(0, 256, 60, dtype=np.uint8).tolist())
+        cw = bytearray(ecc.encode(data, nsym, nchunks))
+        errors = [p for p in (5, 30, 70) if p < len(cw)]
+        erasures = [p for p in (10, 50) if p < len(cw) and p not in errors]
+        for p in errors:
+            cw[p] ^= 0x5A
+        clean = ecc.decode(ecc.encode(data, nsym, nchunks), nsym, nchunks, None)
+        try:
+            rec = ecc.decode(bytes(cw), nsym, nchunks, erasures)
+            ok = rec.data == data
+            corrections = rec.corrections
+        except ecc.ECCError:
+            ok = False
+            corrections = None
+        vectors.append({
+            "nsym": nsym,
+            "nchunks": nchunks,
+            "data_hex": data.hex(),
+            "codeword_hex": ecc.encode(data, nsym, nchunks).hex(),
+            "clean_roundtrip_ok": clean.data == data,
+            "damaged_hex": bytes(cw).hex(),
+            "erasures": erasures,
+            "error_positions": errors,
+            "recovered_ok": ok,
+            "corrections": corrections,
+        })
     return {"vectors": vectors}
 
 
@@ -227,12 +257,15 @@ def frame_json() -> dict:
             "L": frm.L,
             "bits": [1 if x > 0 else 0 for x in frm.bits],
         })
-    # negative: corrupt the payload region, decoder must reject via CRC
+    # negative: corrupt the payload region, decoder must reject via ECC/CRC.
+    # Flip one bit in each of 48 distinct payload bytes: nsym=64 corrects at
+    # most 32 byte errors, so RS must fail outright (verified: flipping only
+    # 40 consecutive bits touches 5 bytes and is silently corrected).
     frm = frame_mod.build_frame(Payload(owner="guard").serialize())
     bits = [1 if x > 0 else 0 for x in frm.bits]
-    # flip 40 payload bits (beyond RS capacity for tiny payload)
-    for i in range(spec.PREFIX_BITS, spec.PREFIX_BITS + 40):
-        bits[i] ^= 1
+    n_payload_bytes = frm.b
+    for byte_i in range(48):
+        bits[spec.PREFIX_BITS + byte_i * 8] ^= 1
     cases.append({
         "name": "corrupted_rejected",
         "b": frm.b, "nsym": frm.nsym, "nchunks": frm.nchunks, "L": frm.L,
@@ -313,8 +346,16 @@ def engine_json() -> dict:
     hard = np.where(soft > 0, 0, 1)
     exp = np.where(np.array(frm.bits) > 0, 0, 1)
 
+    # exact float arrays so the Kotlin side can re-run embed/extract bit-exact
+    import base64
+
+    def f64_b64(a: np.ndarray) -> str:
+        return base64.b64encode(np.ascontiguousarray(a, dtype="<f8").tobytes()).decode()
+
     return {
         "image": {"height": H, "width": W},
+        "y_src_f64_le_b64": f64_b64(Y),
+        "y_embedded_f64_le_b64": f64_b64(wm),
         "payload_hex": p.serialize().hex(),
         "b": frm.b, "nsym": frm.nsym, "nchunks": frm.nchunks, "L": frm.L,
         "n_blocks": int(len(S)),
@@ -364,11 +405,18 @@ def image_fixture() -> dict:
     os.makedirs(OUT, exist_ok=True)
     path = os.path.join(OUT, "watermark.png")
     cv2.imwrite(path, wm)
+
+    # sha256 of the uint8 luma plane the JVM decoder must reproduce exactly
+    import hashlib
+
+    back = cv2.imread(path, cv2.IMREAD_COLOR)
+    y8 = cv2.cvtColor(back, cv2.COLOR_BGR2YCrCb)[:, :, 0]
     return {
         "file": "watermark.png",
         "payload_hex": p.serialize().hex(),
         "b": frm.b, "nsym": frm.nsym, "nchunks": frm.nchunks, "L": frm.L,
         "source_fields": p.summary(),
+        "y_sha256": hashlib.sha256(y8.tobytes()).hexdigest(),
     }
 
 
