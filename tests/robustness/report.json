@@ -3,274 +3,274 @@
     "ber": 0.0,
     "case": "pristine",
     "confidence": 0.9998,
-    "decode_seconds": 8.57,
-    "embed_seconds": 0.095,
+    "decode_seconds": 7.17,
+    "embed_seconds": 0.079,
     "error": null,
     "found": true,
     "matched": true,
     "photo": "p1015.jpg",
-    "psnr": 33.11,
+    "psnr": 33.15,
     "signature_valid": true,
     "size": [
       768,
       1024
     ],
-    "ssim": 0.9689,
-    "valid_fraction": 0.4041
+    "ssim": 0.9691,
+    "valid_fraction": 0.404
   },
   {
     "ber": 0.0,
     "case": "jpeg95",
     "confidence": 0.9992,
-    "decode_seconds": 8.87,
-    "embed_seconds": 0.095,
+    "decode_seconds": 7.37,
+    "embed_seconds": 0.079,
     "error": null,
     "found": true,
     "matched": true,
     "photo": "p1015.jpg",
-    "psnr": 32.99,
+    "psnr": 33.02,
     "signature_valid": true,
     "size": [
       768,
       1024
     ],
-    "ssim": 0.966,
-    "valid_fraction": 0.4054
+    "ssim": 0.9662,
+    "valid_fraction": 0.4051
   },
   {
     "ber": 0.0,
     "case": "jpeg85",
-    "confidence": 0.9753,
-    "decode_seconds": 8.58,
-    "embed_seconds": 0.095,
+    "confidence": 0.9754,
+    "decode_seconds": 6.82,
+    "embed_seconds": 0.079,
     "error": null,
     "found": true,
     "matched": true,
     "photo": "p1015.jpg",
-    "psnr": 32.5,
+    "psnr": 32.53,
     "signature_valid": true,
     "size": [
       768,
       1024
     ],
-    "ssim": 0.9612,
+    "ssim": 0.9613,
     "valid_fraction": 0.3665
   },
   {
-    "ber": 0.01347,
+    "ber": 0.01373,
     "case": "jpeg70",
-    "confidence": 0.9067,
-    "decode_seconds": 9.41,
-    "embed_seconds": 0.095,
+    "confidence": 0.9064,
+    "decode_seconds": 7.46,
+    "embed_seconds": 0.079,
     "error": null,
     "found": true,
     "matched": true,
     "photo": "p1015.jpg",
-    "psnr": 32.16,
+    "psnr": 32.19,
     "signature_valid": true,
     "size": [
       768,
       1024
     ],
-    "ssim": 0.9585,
-    "valid_fraction": 0.3604
+    "ssim": 0.9588,
+    "valid_fraction": 0.3605
   },
   {
-    "ber": 0.16396,
+    "ber": 0.16492,
     "case": "jpeg50",
-    "confidence": 0.6489,
-    "decode_seconds": 170.14,
-    "embed_seconds": 0.095,
+    "confidence": 0.649,
+    "decode_seconds": 141.73,
+    "embed_seconds": 0.079,
     "error": "rs decode failed: 6 of 6 codewords failed to decode",
     "found": false,
     "matched": false,
     "photo": "p1015.jpg",
-    "psnr": 27.84,
+    "psnr": 27.85,
     "signature_valid": null,
     "size": [
       768,
       1024
     ],
-    "ssim": 0.8978,
-    "valid_fraction": 0.3145
+    "ssim": 0.8979,
+    "valid_fraction": 0.3142
   },
   {
     "ber": 0.0,
     "case": "png",
     "confidence": 0.9998,
-    "decode_seconds": 8.56,
-    "embed_seconds": 0.095,
+    "decode_seconds": 7.18,
+    "embed_seconds": 0.079,
     "error": null,
     "found": true,
     "matched": true,
     "photo": "p1015.jpg",
-    "psnr": 33.11,
+    "psnr": 33.15,
     "signature_valid": true,
     "size": [
       768,
       1024
     ],
-    "ssim": 0.9689,
-    "valid_fraction": 0.4041
+    "ssim": 0.9691,
+    "valid_fraction": 0.404
   },
   {
     "ber": 0.0,
     "case": "webp95",
-    "confidence": 0.9969,
-    "decode_seconds": 8.93,
-    "embed_seconds": 0.095,
+    "confidence": 0.9964,
+    "decode_seconds": 7.19,
+    "embed_seconds": 0.079,
     "error": null,
     "found": true,
     "matched": true,
     "photo": "p1015.jpg",
-    "psnr": 32.85,
+    "psnr": 32.88,
     "signature_valid": true,
     "size": [
       768,
       1024
     ],
-    "ssim": 0.96,
-    "valid_fraction": 0.4046
+    "ssim": 0.9601,
+    "valid_fraction": 0.4054
   },
   {
-    "ber": 0.48388,
+    "ber": 0.47843,
     "case": "resize75",
-    "confidence": 0.3698,
-    "decode_seconds": 96.58,
-    "embed_seconds": 0.095,
+    "confidence": 0.3625,
+    "decode_seconds": 82.98,
+    "embed_seconds": 0.079,
     "error": "rs decode failed: 6 of 6 codewords failed to decode",
     "found": false,
     "matched": false,
     "photo": "p1015.jpg",
-    "psnr": 35.16,
+    "psnr": 35.19,
     "signature_valid": null,
     "size": [
       576,
       768
     ],
-    "ssim": 0.979,
-    "valid_fraction": 0.4688
+    "ssim": 0.9791,
+    "valid_fraction": 0.4695
   },
   {
-    "ber": 0.49716,
+    "ber": 0.49014,
     "case": "resize50",
-    "confidence": 0.3577,
-    "decode_seconds": 48.93,
-    "embed_seconds": 0.095,
+    "confidence": 0.3738,
+    "decode_seconds": 40.86,
+    "embed_seconds": 0.079,
     "error": "rs decode failed: 6 of 6 codewords failed to decode",
     "found": false,
     "matched": false,
     "photo": "p1015.jpg",
-    "psnr": 37.67,
+    "psnr": 37.69,
     "signature_valid": null,
     "size": [
       384,
       512
     ],
-    "ssim": 0.9901,
-    "valid_fraction": 0.4844
+    "ssim": 0.9902,
+    "valid_fraction": 0.4818
   },
   {
-    "ber": 0.48179,
+    "ber": 0.47139,
     "case": "resize25",
     "confidence": 0.4133,
-    "decode_seconds": 13.94,
-    "embed_seconds": 0.095,
+    "decode_seconds": 11.53,
+    "embed_seconds": 0.079,
     "error": "rs decode failed: 6 of 6 codewords failed to decode",
     "found": false,
     "matched": false,
     "photo": "p1015.jpg",
-    "psnr": 37.79,
+    "psnr": 37.91,
     "signature_valid": null,
     "size": [
       192,
       256
     ],
-    "ssim": 0.9926,
-    "valid_fraction": 0.4766
+    "ssim": 0.9928,
+    "valid_fraction": 0.4779
   },
   {
-    "ber": 0.48811,
+    "ber": 0.48547,
     "case": "crop10",
     "confidence": 0.9996,
-    "decode_seconds": 7.33,
-    "embed_seconds": 0.095,
+    "decode_seconds": 6.03,
+    "embed_seconds": 0.079,
     "error": null,
     "found": true,
     "matched": true,
     "photo": "p1015.jpg",
-    "psnr": 33.14,
+    "psnr": 33.18,
     "signature_valid": true,
     "size": [
       692,
       922
     ],
-    "ssim": 0.968,
-    "valid_fraction": 0.404
+    "ssim": 0.9683,
+    "valid_fraction": 0.4041
   },
   {
-    "ber": 0.47592,
+    "ber": 0.49293,
     "case": "crop20",
     "confidence": 0.9995,
-    "decode_seconds": 5.67,
-    "embed_seconds": 0.095,
+    "decode_seconds": 5.03,
+    "embed_seconds": 0.079,
     "error": null,
     "found": true,
     "matched": true,
     "photo": "p1015.jpg",
-    "psnr": 33.09,
+    "psnr": 33.12,
     "signature_valid": true,
     "size": [
       616,
       820
     ],
-    "ssim": 0.9669,
-    "valid_fraction": 0.4048
+    "ssim": 0.9674,
+    "valid_fraction": 0.4073
   },
   {
-    "ber": 0.4982,
+    "ber": 0.4829,
     "case": "crop30",
     "confidence": 0.9995,
-    "decode_seconds": 4.85,
-    "embed_seconds": 0.095,
+    "decode_seconds": 3.85,
+    "embed_seconds": 0.079,
     "error": null,
     "found": true,
     "matched": true,
     "photo": "p1015.jpg",
-    "psnr": 32.9,
+    "psnr": 32.95,
     "signature_valid": true,
     "size": [
       538,
       718
     ],
-    "ssim": 0.9651,
-    "valid_fraction": 0.4137
+    "ssim": 0.9656,
+    "valid_fraction": 0.4152
   },
   {
     "ber": 0.0,
     "case": "crop50",
     "confidence": 0.8656,
-    "decode_seconds": 50.2,
-    "embed_seconds": 0.095,
+    "decode_seconds": 41.7,
+    "embed_seconds": 0.079,
     "error": "rs decode failed: 6 of 6 codewords failed to decode",
     "found": false,
     "matched": false,
     "photo": "p1015.jpg",
-    "psnr": 32.49,
+    "psnr": 32.52,
     "signature_valid": null,
     "size": [
       384,
       512
     ],
-    "ssim": 0.9591,
-    "valid_fraction": 0.4671
+    "ssim": 0.9598,
+    "valid_fraction": 0.4668
   },
   {
-    "ber": 0.0,
+    "ber": 0.00026,
     "case": "bright+30",
     "confidence": 0.9976,
-    "decode_seconds": 8.64,
-    "embed_seconds": 0.095,
+    "decode_seconds": 7.28,
+    "embed_seconds": 0.079,
     "error": null,
     "found": true,
     "matched": true,
@@ -281,15 +281,15 @@
       768,
       1024
     ],
-    "ssim": 0.8633,
-    "valid_fraction": 0.4007
+    "ssim": 0.8634,
+    "valid_fraction": 0.4004
   },
   {
-    "ber": 0.01004,
+    "ber": 0.0082,
     "case": "contrast1.3",
     "confidence": 0.9647,
-    "decode_seconds": 8.23,
-    "embed_seconds": 0.095,
+    "decode_seconds": 7.26,
+    "embed_seconds": 0.079,
     "error": null,
     "found": true,
     "matched": true,
@@ -300,15 +300,15 @@
       768,
       1024
     ],
-    "ssim": 0.8955,
-    "valid_fraction": 0.3491
+    "ssim": 0.8958,
+    "valid_fraction": 0.3495
   },
   {
-    "ber": 0.00367,
+    "ber": 0.00419,
     "case": "contrast0.7",
     "confidence": 0.9636,
-    "decode_seconds": 8.2,
-    "embed_seconds": 0.095,
+    "decode_seconds": 7.15,
+    "embed_seconds": 0.079,
     "error": null,
     "found": true,
     "matched": true,
@@ -320,33 +320,33 @@
       1024
     ],
     "ssim": 0.8764,
-    "valid_fraction": 0.3844
+    "valid_fraction": 0.3842
   },
   {
     "ber": 0.00472,
     "case": "noise8",
     "confidence": 0.9548,
-    "decode_seconds": 9.12,
-    "embed_seconds": 0.095,
+    "decode_seconds": 7.41,
+    "embed_seconds": 0.079,
     "error": null,
     "found": true,
     "matched": true,
     "photo": "p1015.jpg",
-    "psnr": 28.5,
+    "psnr": 28.51,
     "signature_valid": true,
     "size": [
       768,
       1024
     ],
-    "ssim": 0.7082,
-    "valid_fraction": 0.4041
+    "ssim": 0.7083,
+    "valid_fraction": 0.404
   },
   {
-    "ber": 0.48087,
+    "ber": 0.48847,
     "case": "rot2",
-    "confidence": 0.9292,
-    "decode_seconds": 159.82,
-    "embed_seconds": 0.095,
+    "confidence": 0.928,
+    "decode_seconds": 148.27,
+    "embed_seconds": 0.079,
     "error": null,
     "found": true,
     "matched": true,
@@ -357,26 +357,26 @@
       768,
       1024
     ],
-    "ssim": 0.4538,
-    "valid_fraction": 0.4663
+    "ssim": 0.454,
+    "valid_fraction": 0.4673
   },
   {
-    "ber": 0.48662,
+    "ber": 0.49117,
     "case": "chain",
-    "confidence": 0.3867,
-    "decode_seconds": 40.34,
-    "embed_seconds": 0.095,
+    "confidence": 0.3527,
+    "decode_seconds": 34.71,
+    "embed_seconds": 0.079,
     "error": "rs decode failed: 6 of 6 codewords failed to decode",
     "found": false,
     "matched": false,
     "photo": "p1015.jpg",
-    "psnr": 37.25,
+    "psnr": 37.27,
     "signature_valid": null,
     "size": [
       346,
       462
     ],
-    "ssim": 0.9881,
-    "valid_fraction": 0.4725
+    "ssim": 0.9882,
+    "valid_fraction": 0.4712
   }
 ]
