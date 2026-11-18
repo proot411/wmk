@@ -64,7 +64,9 @@ def _to_y(img: np.ndarray) -> tuple[np.ndarray, tuple[int, ...] | None]:
         ycrcb = cv2.cvtColor(img, cv2.COLOR_BGR2YCrCb)
         return ycrcb[:, :, 0].astype(np.float64), "bgr"
     if img.ndim == 3 and img.shape[2] == 4:
-        ycrcb = cv2.cvtColor(img, cv2.COLOR_BGRA2YCrCb)
+        # Alpha never affects luma. OpenCV 5.0 removed COLOR_BGRA2YCrCb, so
+        # convert the BGR plane directly and keep alpha in `kind` for write-back.
+        ycrcb = cv2.cvtColor(img[:, :, :3], cv2.COLOR_BGR2YCrCb)
         return ycrcb[:, :, 0].astype(np.float64), "bgra"
     raise ImageError(f"unsupported image shape {img.shape}")
 
@@ -77,9 +79,11 @@ def _from_y(Y: np.ndarray, kind: tuple[int, ...] | None, original: np.ndarray) -
         ycrcb = cv2.cvtColor(original, cv2.COLOR_BGR2YCrCb)
         ycrcb[:, :, 0] = Y8
         return cv2.cvtColor(ycrcb, cv2.COLOR_YCrCb2BGR)
-    ycrcb = cv2.cvtColor(original, cv2.COLOR_BGRA2YCrCb)
+    # 4-channel: swap Y on the BGR plane, then reattach untouched alpha.
+    ycrcb = cv2.cvtColor(original[:, :, :3], cv2.COLOR_BGR2YCrCb)
     ycrcb[:, :, 0] = Y8
-    return cv2.cvtColor(ycrcb, cv2.COLOR_YCrCb2BGRA)
+    bgr = cv2.cvtColor(ycrcb, cv2.COLOR_YCrCb2BGR)
+    return np.dstack([bgr, original[:, :, 3]])
 
 
 # ---------------------------------------------------------------------- embed
