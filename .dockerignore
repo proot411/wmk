@@ -1,0 +1,18 @@
+# Build context only needs pyproject.toml, README.md and core/ (see Dockerfile).
+.venv/
+.git/
+.gradle/
+android/
+tests/
+docs/
+benchmarks/
+examples/
+scripts/
+docker/
+*.log
+__pycache__/
+*.pyc
+.pytest_cache/
+build/
+dist/
+*.egg-info/
