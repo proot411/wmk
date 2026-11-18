@@ -114,6 +114,56 @@ class CryptoTest {
     }
 
     @Test
+    fun `verifyWithPin reports a foreign signature as authentic but untrusted`() {
+        val mine = Crypto.generateKeyPair()
+        val theirs = Crypto.generateKeyPair()
+        val raw = Crypto.signPayload(
+            Payload(owner = "them", website = "https://them.example"),
+            theirs,
+        ).serialize()
+
+        // strict contract is unchanged: the wrong key alone does not verify
+        val strict = Crypto.verifyPayloadBytes(raw, mine.publicRaw)
+        assertFalse(strict.valid)
+        assertEquals(false, strict.signatureValid)
+
+        // scan verdict: valid under the embedded key, not ours
+        val scan = Crypto.verifyWithPin(raw, mine.publicRaw)
+        assertTrue(scan.valid, scan.error ?: "")
+        assertEquals(true, scan.signatureValid)
+        assertEquals(false, scan.keyIdMatch)
+        assertEquals("payload", scan.pubkeySource)
+        assertArrayEquals(theirs.publicRaw, scan.publicKey)
+        assertNotEquals(mine.keyId, Payload.parse(raw).keyId)
+
+        // our own key still takes the direct path
+        val ours = Crypto.verifyWithPin(raw, theirs.publicRaw)
+        assertEquals(true, ours.signatureValid)
+        assertEquals(true, ours.keyIdMatch)
+        assertEquals("provided", ours.pubkeySource)
+
+        // tampered content fails under both keys — stays invalid, no fallback
+        val ownerOff = run {
+            var pos = 8
+            val tlvLen = ((raw[6].toInt() and 0xFF) shl 8) or (raw[7].toInt() and 0xFF)
+            while (pos < 8 + tlvLen) {
+                val t = raw[pos].toInt() and 0xFF
+                val ln = ((raw[pos + 1].toInt() and 0xFF) shl 8) or (raw[pos + 2].toInt() and 0xFF)
+                if (t == Spec.TLV_OWNER) return@run pos + 3
+                pos += 3 + ln
+            }
+            error("owner TLV not found")
+        }
+        val tampered = raw.copyOf().also {
+            it[ownerOff] = (it[ownerOff].toInt() xor 0x01).toByte()
+        }
+        val bad = Crypto.verifyWithPin(tampered, mine.publicRaw)
+        assertFalse(bad.valid)
+        assertTrue(bad.hasSignature)
+        assertEquals(false, bad.signatureValid)
+    }
+
+    @Test
     fun `unsigned payload reports no signature rather than an error`() {
         val raw = Payload(owner = "plain", website = "https://plain.example").serialize()
         val res = Crypto.verifyPayloadBytes(raw)

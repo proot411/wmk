@@ -345,6 +345,32 @@ object Crypto {
         return verifyPayloadBytes(raw, providedPubkey)
     }
 
+    /**
+     * Reader-facing verdict: pinned key first, embedded key as fallback.
+     *
+     * [verifyPayloadBytes] answers the strict question "valid under exactly
+     * this key?" — right for callers that pass an explicit key (CLI `--pubkey`,
+     * `POST /verify`). A person scanning an image needs more: the stamp may be
+     * authentic under a key this device does not pin. Reporting that as
+     * "signature invalid" would call a valid foreign signature a forgery.
+     *
+     * - pin verifies → `signatureValid=true`, `keyIdMatch` per embedded key.
+     * - pin fails, embedded key verifies → `signatureValid=true`,
+     *   `keyIdMatch=false`, `pubkeySource="payload"`: authentic as that key's
+     *   stamp, untrusted here (the SCAN screen's "signed · foreign key").
+     * - both fail (tampered/forged) → strict result unchanged, invalid.
+     */
+    fun verifyWithPin(raw: ByteArray, pinned: ByteArray?): VerifyResult {
+        val direct = verifyPayloadBytes(raw, pinned)
+        if (direct.signatureValid != false || pinned == null) return direct
+        val embedded = verifyPayloadBytes(raw, null)
+        return if (embedded.signatureValid == true) {
+            embedded.copy(keyIdMatch = false, pubkeySource = "payload")
+        } else {
+            direct
+        }
+    }
+
     private fun hexToBytes(hex: String): ByteArray =
         ByteArray(hex.length / 2) { i -> hex.substring(i * 2, i * 2 + 2).toInt(16).toByte() }
 
