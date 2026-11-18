@@ -1,13 +1,9 @@
 package com.wmk.watermark
 
-import java.security.KeyFactory
-import java.security.KeyPairGenerator
 import java.security.MessageDigest
 import java.security.PrivateKey
 import java.security.PublicKey
-import java.security.Signature
-import java.security.spec.PKCS8EncodedKeySpec
-import java.security.spec.X509EncodedKeySpec
+import java.security.SecureRandom
 import java.util.Base64
 
 /**
@@ -22,7 +18,14 @@ import java.util.Base64
  *    never as an unparseable blob, so callers can distinguish *extraction*
  *    failures from *verification* failures.
  *
- * Keys use JCA Ed25519 (available on Android API 28+ and any JDK 15+).
+ * Keys and signatures use the pure-Kotlin RFC 8032 implementation in
+ * [Ed25519].  Android exposes **no** JCA Ed25519 at all (probed on an
+ * API 34 image: zero Ed25519 services under every provider — no
+ * `KeyPairGenerator`, no `KeyFactory`, no `Signature`), so JCA is not an
+ * option on the platform we ship to.  The same code runs on the JVM test
+ * suite, which means exactly what Android executes is what is tested.
+ * Keys still travel as standard PKCS#8 PEM / raw 32-byte public keys, so
+ * files interoperate with `cryptography`, OpenSSL, and the Python server.
  */
 class CryptoException(message: String) : IllegalArgumentException(message)
 
@@ -72,14 +75,19 @@ data class VerifyResult(
 object Crypto {
     private const val ED25519_SPKI_PREFIX_HEX = "302a300506032b6570032100"
 
+    /** PKCS#8 (RFC 8410) prefix for a bare 32-byte Ed25519 seed. */
+    private const val PKCS8_SEED_PREFIX_HEX = "302e020100300506032b657004220420"
+
+    private val SECURE_RANDOM = SecureRandom()
+
     // ------------------------------------------------------------------ keys
     fun generateKeyPair(): KeyPairMaterial {
-        val generator = KeyPairGenerator.getInstance("Ed25519")
-        val kp = generator.generateKeyPair()
-        val privateDer = kp.private.encoded
-        val publicRaw = rawFromX509(kp.public.encoded)
+        // A PKCS#8 Ed25519 key *is* its 32-byte seed; no provider needed.
+        val seed = ByteArray(32).also { SECURE_RANDOM.nextBytes(it) }
+        val publicRaw = Ed25519.publicKeyFromSeed(seed)
+        val der = hexToBytes(PKCS8_SEED_PREFIX_HEX) + seed
         val pem = "-----BEGIN PRIVATE KEY-----\n" +
-            Base64.getEncoder().encodeToString(privateDer)
+            Base64.getEncoder().encodeToString(der)
                 .chunked(64).joinToString("\n") +
             "\n-----END PRIVATE KEY-----\n"
         return KeyPairMaterial(pem.toByteArray(Charsets.US_ASCII), publicRaw)
@@ -99,22 +107,17 @@ object Crypto {
         } catch (e: IllegalArgumentException) {
             throw CryptoException("invalid private key PEM")
         }
-        return try {
-            KeyFactory.getInstance("Ed25519").generatePrivate(PKCS8EncodedKeySpec(der))
-        } catch (e: Exception) {
-            throw CryptoException("not an Ed25519 private key")
-        }
+        // We do the signing ourselves, so all we need is the RFC 8410
+        // seed structure — anything else (RSA, EC, truncated) is rejected.
+        pkcs8Seed(der) ?: throw CryptoException("not an Ed25519 private key")
+        return SeedPrivateKey(der)
     }
 
     /** Build a PublicKey from a 32-byte raw Ed25519 key. */
     fun publicKeyFromRaw(raw: ByteArray): PublicKey {
         if (raw.size != 32) throw CryptoException("public key must be 32 bytes")
-        val spki = hexToBytes(ED25519_SPKI_PREFIX_HEX) + raw
-        return try {
-            KeyFactory.getInstance("Ed25519").generatePublic(X509EncodedKeySpec(spki))
-        } catch (e: Exception) {
-            throw CryptoException("invalid raw public key")
-        }
+        if (!Ed25519.isValidPointEncoding(raw)) throw CryptoException("invalid raw public key")
+        return RawPublicKey(raw)
     }
 
     /** Extract the 32-byte raw key from a 44-byte X.509 SPKI encoding. */
@@ -146,7 +149,7 @@ object Crypto {
         return out
     }
 
-    /** Sign with a bare JCA private key (public key recovered from PKCS#8). */
+    /** Sign with a bare PKCS#8 private key (public key recovered from it). */
     fun signPayload(payload: Payload, privateKey: PrivateKey): Payload {
         val out = Payload(
             owner = payload.owner,
@@ -232,19 +235,17 @@ object Crypto {
     }
 
     fun signBytes(data: ByteArray, privateKey: PrivateKey): ByteArray {
-        val signer = Signature.getInstance("Ed25519")
-        signer.initSign(privateKey)
-        signer.update(data)
-        return signer.sign()
+        val der = privateKey.encoded
+            ?: throw CryptoException("private key has no encoding; use signPayload(p, keyPair)")
+        val seed = pkcs8Seed(der)
+            ?: throw CryptoException("not an Ed25519 private key")
+        return Ed25519.sign(seed, data)
     }
 
     fun verifyBytes(data: ByteArray, signature: ByteArray, publicKey: ByteArray): Boolean {
         if (publicKey.size != 32 || signature.size != 64) return false
         return try {
-            val verifier = Signature.getInstance("Ed25519")
-            verifier.initVerify(publicKeyFromRaw(publicKey))
-            verifier.update(data)
-            verifier.verify(signature)
+            Ed25519.verify(publicKey, data, signature)
         } catch (e: Exception) {
             false
         }
@@ -352,4 +353,32 @@ object Crypto {
 
     /** SHA-256 helper used by key ids elsewhere. */
     fun sha256(data: ByteArray): ByteArray = MessageDigest.getInstance("SHA-256").digest(data)
+}
+
+/**
+ * A PKCS#8 Ed25519 seed key we can sign with, without any provider.
+ *
+ * Android ships no JCA Ed25519, so this is the only `PrivateKey`
+ * implementation the app ever holds; [getEncoded] returns the standard
+ * RFC 8410 DER, so tools that *do* have JCA (any JDK 15+) can still load
+ * the same PEM file.
+ */
+private class SeedPrivateKey(private val der: ByteArray) : PrivateKey {
+    override fun getAlgorithm(): String = "Ed25519"
+    override fun getFormat(): String? = "PKCS#8"
+    override fun getEncoded(): ByteArray = der.copyOf()
+}
+
+/** Raw 32-byte Ed25519 public key with a standard X.509 SPKI encoding. */
+private class RawPublicKey(private val raw: ByteArray) : PublicKey {
+    override fun getAlgorithm(): String = "Ed25519"
+    override fun getFormat(): String? = "X.509"
+    override fun getEncoded(): ByteArray {
+        // SPKI = 12-byte AlgorithmIdentifier prefix || raw key
+        val prefix = "302a300506032b6570032100"
+        val out = ByteArray(44)
+        for (i in 0 until 12) out[i] = prefix.substring(i * 2, i * 2 + 2).toInt(16).toByte()
+        System.arraycopy(raw, 0, out, 12, 32)
+        return out
+    }
 }
