@@ -54,6 +54,34 @@ def test_openapi_lists_required_routes():
         assert p in paths, f"missing route {p}"
 
 
+def test_index_serves_html_to_browsers():
+    """Accept: text/html gets the styled page that mirrors the Android app."""
+    r = client.get("/", headers={"Accept": "text/html,application/xhtml+xml"})
+    assert r.status_code == 200
+    assert r.headers["content-type"].startswith("text/html")
+    assert "WMK Studio" in r.text
+    assert "OFFLINE" in r.text
+    assert "/api/v1/health" in r.text
+
+
+def test_index_serves_json_to_api_clients():
+    """Default clients (curl, SDKs) still get the machine-readable index."""
+    r = client.get("/", headers={"Accept": "*/*"})
+    assert r.status_code == 200
+    body = r.json()
+    assert body["service"] == "watermark-api"
+    assert body["health"] == "/api/v1/health"
+    assert "POST /api/v1/encode/image" in body["endpoints"]
+
+
+def test_index_fonts_are_served():
+    r = client.get("/static/fonts/plex_mono_regular.ttf")
+    assert r.status_code == 200
+    assert len(r.content) > 100_000  # a real TTF, not a placeholder
+    # TTF magic number
+    assert r.content[:4] in (b"\x00\x01\x00\x00", b"true", b"OTTO")
+
+
 def test_encode_decode_verify_roundtrip(sample_png):
     r = client.post(
         "/api/v1/encode/image",

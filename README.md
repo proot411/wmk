@@ -44,6 +44,11 @@ uvicorn watermark_core.api:app --port 8000
 curl -F file=@out.png http://127.0.0.1:8000/api/v1/decode/image
 ```
 
+Open `http://localhost:8000/` in a browser for the service index — the same
+paper/darkroom design as the Android app, with live health status, the endpoint
+directory and copyable curl examples. API clients that don't send
+`Accept: text/html` still get the JSON index.
+
 Android: `cd android && gradle :app:assembleDebug` — the app generates its own
 Ed25519 key on first use, stamps from gallery or camera, and reads stamps back
 with three separate verdicts: **extraction**, **signature verification**, and

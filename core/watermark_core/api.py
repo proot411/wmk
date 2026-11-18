@@ -22,8 +22,9 @@ from typing import Any, Optional
 
 import cv2
 import numpy as np
-from fastapi import FastAPI, File, Form, HTTPException, Query, UploadFile
-from fastapi.responses import JSONResponse
+from fastapi import FastAPI, File, Form, HTTPException, Query, Request, UploadFile
+from fastapi.responses import HTMLResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from . import __version__, crypto
@@ -36,6 +37,10 @@ MAX_VIDEO_BYTES = 512 * 1024 * 1024
 MAX_VIDEO_FRAMES = 300
 ALLOWED_IMAGE_EXTS = {".png", ".jpg", ".jpeg", ".webp", ".bmp"}
 ALLOWED_VIDEO_EXTS = {".mp4", ".mkv", ".webm"}
+
+# Static web index (single HTML file + the Plex fonts the Android app ships).
+_WEB_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "web")
+_INDEX_PATH = os.path.join(_WEB_DIR, "index.html")
 
 app = FastAPI(
     title="Watermark API",
@@ -114,9 +119,17 @@ def _pubkey(hex_or_bytes: Optional[str]) -> Optional[bytes]:
 
 
 # --------------------------------------------------------------------- routes
-@app.get("/")
-def index() -> dict[str, Any]:
-    """Service index — the base URL is not a dead end."""
+# Fonts for the HTML index.  Mounted before "/" so /static/* never shadows it.
+if os.path.isdir(os.path.join(_WEB_DIR, "static")):
+    app.mount(
+        "/static",
+        StaticFiles(directory=os.path.join(_WEB_DIR, "static")),
+        name="static",
+    )
+
+
+def _service_index() -> dict[str, Any]:
+    """Machine-readable index (JSON) — what API clients and curl get."""
     return {
         "service": "watermark-api",
         "version": __version__,
@@ -133,6 +146,20 @@ def index() -> dict[str, Any]:
         },
         "note": "Stateless: no database, no uploads retained, no private keys accepted.",
     }
+
+
+@app.get("/", response_class=HTMLResponse)
+def index(request: Request) -> Any:
+    """Service index — the base URL is not a dead end.
+
+    Browsers (``Accept: text/html``) get the styled HTML page that mirrors the
+    Android app's design; every other client gets the JSON service index.
+    """
+    accept = (request.headers.get("accept") or "").lower()
+    if "text/html" in accept and os.path.isfile(_INDEX_PATH):
+        with open(_INDEX_PATH, "r", encoding="utf-8") as fh:
+            return HTMLResponse(fh.read())
+    return JSONResponse(content=_service_index())
 
 
 @app.get("/api/v1/health")

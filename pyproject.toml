@@ -29,6 +29,9 @@ package-dir = {"" = "core"}
 [tool.setuptools.packages.find]
 where = ["core"]
 
+[tool.setuptools.package-data]
+watermark_core = ["web/index.html", "web/static/fonts/*.ttf"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-q"

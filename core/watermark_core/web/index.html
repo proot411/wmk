@@ -1,0 +1,567 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>WMK Studio — offline watermark service</title>
+<meta name="description" content="Embed, extract and verify self-contained watermarks over HTTP. Stateless: no database, no retained uploads, no private keys.">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 108 108'%3E%3Crect width='108' height='108' rx='24' fill='%23171614'/%3E%3Cpath d='M34 30L74 30 78 34 78 74 34 74Z' fill='none' stroke='%23F6F4EF' stroke-width='5' stroke-linejoin='miter'/%3E%3Cpath d='M42 42h24v6H42z' fill='%23BF3C17'/%3E%3Cpath d='M42 54h24v5H42z' fill='%23F6F4EF'/%3E%3Cpath d='M42 63h16v4H42z' fill='%23F6F4EF'/%3E%3C/svg%3E">
+<script>
+  /* Theme before first paint: ?theme=dark|light wins, else follow the system. */
+  (function () {
+    var p = new URLSearchParams(location.search).get("theme");
+    var t = (p === "dark" || p === "light") ? p
+      : (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+    document.documentElement.setAttribute("data-theme", t);
+  })();
+</script>
+<style>
+  /* ── Fonts: the same Plex files the Android app ships ─────────────── */
+  @font-face { font-family: "Plex Sans"; src: url("/static/fonts/plex_sans_regular.ttf") format("truetype"); font-weight: 400; font-display: swap; }
+  @font-face { font-family: "Plex Sans"; src: url("/static/fonts/plex_sans_medium.ttf") format("truetype"); font-weight: 500; font-display: swap; }
+  @font-face { font-family: "Plex Sans"; src: url("/static/fonts/plex_sans_semibold.ttf") format("truetype"); font-weight: 600; font-display: swap; }
+  @font-face { font-family: "Plex Mono"; src: url("/static/fonts/plex_mono_regular.ttf") format("truetype"); font-weight: 400; font-display: swap; }
+  @font-face { font-family: "Plex Mono"; src: url("/static/fonts/plex_mono_medium.ttf") format("truetype"); font-weight: 500; font-display: swap; }
+
+  /* ── Palette: warm paper stock + printer's ink, one stamp-red accent ─ */
+  :root {
+    --paper: #F6F4EF; --paper-sunken: #EDEAE1;
+    --ink: #171614; --ink-muted: #6E6A61; --hairline: #DAD5CA;
+    --accent: #BF3C17; --accent-soft: #F3E2DA; --on-accent: #F6F4EF;
+    --verified: #2E6F4E; --verified-soft: #DFEDE5;
+    --danger: #9E2B20; --danger-soft: #F3DFDC;
+    --warn: #8A6200; --warn-soft: #F2E8D2;
+  }
+  [data-theme="dark"] {
+    --paper: #131312; --paper-sunken: #1D1C1A;
+    --ink: #EDEAE3; --ink-muted: #969084; --hairline: #33312C;
+    --accent: #F0714A; --accent-soft: #38221A; --on-accent: #131312;
+    --verified: #6FBE93; --verified-soft: #1B2E24;
+    --danger: #E5857A; --danger-soft: #39211E;
+    --warn: #D9AC4B; --warn-soft: #332A16;
+  }
+
+  * { box-sizing: border-box; }
+  /* The `hidden` attribute must win over component display rules. */
+  [hidden] { display: none !important; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0; background: var(--paper); color: var(--ink);
+    font-family: "Plex Sans", system-ui, sans-serif; font-size: 14px; line-height: 20px;
+    -webkit-font-smoothing: antialiased; padding-bottom: 96px;
+  }
+  ::selection { background: var(--accent-soft); }
+  a { color: var(--accent); }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  .sheet { max-width: 520px; margin: 0 auto; padding: 0 20px; }
+  @media (min-width: 900px) {
+    .sheet { border-left: 1px solid var(--hairline); border-right: 1px solid var(--hairline); padding: 0 28px; }
+    main.sheet { min-height: 100vh; }
+    body { padding-bottom: 110px; }
+  }
+
+  /* ── Type roles (from Type.kt) ─────────────────────────────────────── */
+  .mono-label {
+    font-family: "Plex Mono", ui-monospace, monospace; font-weight: 500;
+    font-size: 11px; line-height: 1; letter-spacing: 1.4px; text-transform: uppercase;
+  }
+  .mono-value { font-family: "Plex Mono", ui-monospace, monospace; font-weight: 400; font-size: 13px; line-height: 19px; }
+  .mono-note { font-family: "Plex Mono", ui-monospace, monospace; font-weight: 400; font-size: 12px; line-height: 1.5; letter-spacing: 0.3px; color: var(--ink-muted); margin: 0; max-width: 74ch; }
+  .proof-notes .mono-note + .mono-note { margin-top: 12px; }
+  .muted { color: var(--ink-muted); }
+
+  /* ── Wordmark strip (MainActivity) ─────────────────────────────────── */
+  .strip { border-bottom: 1px solid var(--hairline); }
+  .strip-in { display: flex; align-items: center; padding-top: 14px; padding-bottom: 10px; }
+  .strip-in h1 { margin: 0; font-weight: 500; display: flex; align-items: center; gap: 9px; }
+  .strip-in .mark { width: 20px; height: 20px; flex: none; display: block; }
+  .strip-in .spec { margin-left: auto; color: var(--ink-muted); }
+
+  .lede { font-size: 15px; line-height: 22px; margin: 18px 0 30px; max-width: 620px; }
+
+  /* ── Sections: numbered, hairline rule (Kit.kt Section) ────────────── */
+  .sec { margin-bottom: 30px; scroll-margin-top: 16px; }
+  .sec-head {
+    display: flex; align-items: baseline; gap: 10px; padding-bottom: 10px;
+    border-bottom: 1px solid var(--hairline); margin-bottom: 14px;
+  }
+  .sec-head .num { color: var(--accent); }
+  .sec-head h2 { margin: 0; font-weight: 500; flex: 1; }
+
+  /* ── Verdict block: square, 3px left rule, no pills ────────────────── */
+  .verdict {
+    display: flex; gap: 10px; padding: 13px 14px 13px 16px;
+    border-left: 3px solid var(--v-fg, var(--ink));
+    background: var(--v-bg, var(--paper-sunken)); color: var(--v-fg, var(--ink));
+    margin-bottom: 14px;
+  }
+  .tone-neutral { --v-fg: var(--ink); --v-bg: var(--paper-sunken); }
+  .tone-accent  { --v-fg: var(--accent); --v-bg: var(--accent-soft); }
+  .tone-good    { --v-fg: var(--verified); --v-bg: var(--verified-soft); }
+  .tone-bad     { --v-fg: var(--danger); --v-bg: var(--danger-soft); }
+  .tone-warn    { --v-fg: var(--warn); --v-bg: var(--warn-soft); }
+  .v-ic { flex: none; width: 18px; height: 18px; display: block; }
+  .v-ic svg { display: block; }
+  .v-body { min-width: 0; }
+  .v-title { color: currentColor; margin-bottom: 4px; }
+  .v-detail { color: var(--ink); font-size: 14px; line-height: 20px; overflow-wrap: anywhere; }
+  .spin {
+    flex: none; width: 16px; height: 16px; border: 2px solid var(--hairline);
+    border-top-color: var(--accent); border-radius: 50%; animation: spin 0.8s linear infinite; margin-top: 1px;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* ── Key/value rows (Kit.kt KeyValueRow) ───────────────────────────── */
+  .kv { border-bottom: 1px solid var(--hairline); }
+  .kv-in { display: flex; gap: 12px; align-items: flex-start; padding: 9px 0; }
+  .kv-label { flex: none; width: 112px; color: var(--ink-muted); padding-top: 3px; }
+  .kv-value { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+  .kv-value a { text-decoration: underline; text-underline-offset: 2px; text-decoration-thickness: 1px; }
+  .kv-value a:hover { background: var(--accent-soft); }
+
+  /* ── Endpoint directory rows ───────────────────────────────────────── */
+  .ep { display: flex; padding: 11px 12px; margin: 0 -12px; border-bottom: 1px solid var(--hairline); transition: background 0.15s ease; }
+  .ep:hover, .ep:focus-within { background: var(--paper-sunken); }
+  .ep-m { flex: none; width: 112px; color: var(--ink-muted); padding-top: 3px; }
+  .ep-m.post { color: var(--accent); }
+  .ep-body { flex: 1; min-width: 0; }
+  .ep-path { display: block; overflow-wrap: anywhere; }
+  .ep-desc { margin: 3px 0 0; font-size: 12.5px; line-height: 17px; color: var(--ink-muted); }
+
+  /* ── Code blocks: sunken sheet with a copy control ─────────────────── */
+  .code { background: var(--paper-sunken); border-radius: 3px; margin-bottom: 16px; }
+  .code-head { display: flex; align-items: center; padding: 8px 8px 8px 14px; border-bottom: 1px solid var(--hairline); }
+  .code-head .mono-label { color: var(--ink-muted); }
+  .code pre {
+    margin: 0; padding: 12px 14px; overflow-x: auto;
+    font-family: "Plex Mono", ui-monospace, monospace; font-size: 12.5px; line-height: 20px; color: var(--ink);
+  }
+  .copy {
+    margin-left: auto; height: 30px; padding: 0 10px; cursor: pointer;
+    background: transparent; color: var(--ink); border: 1px solid var(--hairline); border-radius: 3px;
+    font-family: "Plex Mono", ui-monospace, monospace; font-weight: 500; font-size: 11px; letter-spacing: 1.4px; text-transform: uppercase;
+    transition: border-color 0.15s ease, color 0.15s ease;
+  }
+  .copy:hover { border-color: var(--accent); color: var(--accent); }
+  .copy.done { border-color: var(--verified); color: var(--verified); }
+
+  /* ── Buttons (Kit.kt PrimaryButton / GhostButton) ──────────────────── */
+  .btn-ghost {
+    display: flex; align-items: center; justify-content: center; width: 100%; height: 48px;
+    background: transparent; color: var(--ink); border: 1px solid var(--hairline); border-radius: 3px;
+    cursor: pointer; font-family: "Plex Sans", sans-serif; font-weight: 600; font-size: 15px; letter-spacing: 0.4px; text-transform: uppercase;
+    transition: border-color 0.15s ease, color 0.15s ease;
+  }
+  .btn-ghost:hover { border-color: var(--accent); color: var(--accent); }
+  .btn-ghost:active { background: var(--accent-soft); }
+  .retry { margin-top: 12px; }
+
+  /* ── Footer ────────────────────────────────────────────────────────── */
+  .foot { margin-top: 34px; padding-top: 16px; border-top: 1px solid var(--hairline); }
+  .foot-links { display: flex; flex-wrap: wrap; gap: 18px; margin-bottom: 12px; }
+  .foot-links a { text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
+  .foot-links a:hover { background: var(--accent-soft); }
+
+  /* ── Section nav: the app's bottom bar, as in-page anchors ─────────── */
+  .nav {
+    position: fixed; bottom: 0; left: 50%; transform: translateX(-50%); z-index: 10;
+    width: 100%; max-width: 520px; background: var(--paper);
+    border-top: 1px solid var(--hairline); display: flex;
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+  @media (min-width: 900px) {
+    .nav { border-left: 1px solid var(--hairline); border-right: 1px solid var(--hairline); }
+  }
+
+  /* ── PC layout (≥1024): the bottom bar becomes a sticky section rail,
+     the content column widens, and dense rows use the horizontal space.
+     Below this breakpoint the phone layout above stays untouched. ──────── */
+  @media (min-width: 1024px) {
+    .sheet { max-width: 1160px; }
+    body { padding-bottom: 40px; }
+    .strip-in { padding: 0 40px 0 17px; }
+
+    .frame {
+      max-width: 1160px; margin: 0 auto; display: flex; align-items: flex-start;
+      border-left: 1px solid var(--hairline); border-right: 1px solid var(--hairline);
+    }
+    .frame .nav {
+      position: sticky; top: 0; transform: none; left: auto; bottom: auto;
+      flex: none; align-self: flex-start; order: 0;
+      width: 212px; max-width: none; display: flex; flex-direction: column;
+      background: transparent; border-top: none; border-left: none; border-right: none;
+      padding: 26px 0;
+    }
+    .frame .nav a {
+      flex: none; width: 100%; height: 44px; flex-direction: row; align-items: center;
+      justify-content: flex-start; gap: 12px; padding: 0 14px;
+      border-left: 3px solid transparent; border-radius: 0;
+    }
+    .frame .nav a.active { border-left-color: var(--accent); }
+
+    .frame main.sheet {
+      flex: 1 1 auto; min-width: 0; max-width: none; margin: 0;
+      border-left: 1px solid var(--hairline); border-right: none; padding: 0 40px;
+    }
+
+    /* 01 service: the three key/value rows become one horizontal strip. */
+    .kv-strip { display: flex; border-top: 1px solid var(--hairline); }
+    .kv-strip .kv {
+      flex: 1 1 0; min-width: 0; border-bottom: none;
+      border-right: 1px solid var(--hairline); padding: 12px 18px 14px 0; margin-right: 18px;
+    }
+    .kv-strip .kv:last-child { border-right: none; margin-right: 0; padding-right: 0; }
+    .kv-strip .kv-in { display: block; padding: 0; }
+    .kv-strip .kv-label { display: block; width: auto; margin-bottom: 7px; padding-top: 0; }
+
+    /* 02 endpoints: method · path · description on one line. */
+    .ep-body { display: flex; align-items: baseline; gap: 18px; }
+    .ep-path { flex: none; width: 268px; }
+    .ep-desc { flex: 1 1 auto; min-width: 0; margin: 0; }
+
+    /* 04 proof: the three notes read as a row of short measures. */
+    .proof-notes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 30px; }
+    .proof-notes .mono-note { max-width: none; }
+    .proof-notes .mono-note + .mono-note { margin-top: 0; }
+  }
+  .nav a {
+    flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 5px; height: 62px; text-decoration: none; color: var(--ink-muted);
+    transition: color 0.15s ease;
+  }
+  .nav a:hover { color: var(--ink); }
+  .nav a.active { color: var(--accent); }
+  .nav svg { width: 21px; height: 21px; display: block; }
+
+  @media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
+    *, *::before, *::after { animation-duration: 0.001s !important; transition-duration: 0.001s !important; }
+    .spin { animation: none; border-top-color: var(--hairline); }
+  }
+</style>
+</head>
+<body>
+
+<header class="strip">
+  <div class="sheet strip-in">
+    <h1 class="mono-label">
+      <svg class="mark" viewBox="0 0 108 108" aria-hidden="true">
+        <rect width="108" height="108" rx="24" fill="#171614"/>
+        <path d="M34 30L74 30 78 34 78 74 34 74Z" fill="none" stroke="#F6F4EF" stroke-width="5" stroke-linejoin="miter"/>
+        <path d="M42 42h24v6H42z" fill="#BF3C17"/>
+        <path d="M42 54h24v5H42z" fill="#F6F4EF"/>
+        <path d="M42 63h16v4H42z" fill="#F6F4EF"/>
+      </svg>
+      WMK Studio
+    </h1>
+    <span class="mono-label spec">OFFLINE · SPEC V1</span>
+  </div>
+</header>
+
+<div class="frame">
+<nav class="nav" aria-label="Sections">
+  <a href="#service" data-nav="service">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h4.5L10 5.5 14 18.5 16.5 12H21"/></svg>
+    <span class="mono-label">Service</span>
+  </a>
+  <a href="#endpoints" data-nav="endpoints">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11"/><path d="M4.5 6h.01M4.5 12h.01M4.5 18h.01"/></svg>
+    <span class="mono-label">Endpoints</span>
+  </a>
+  <a href="#try" data-nav="try">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8l4.5 4L6 16"/><path d="M13 16h5"/></svg>
+    <span class="mono-label">Try it</span>
+  </a>
+  <a href="#proof" data-nav="proof">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.2l6.5 2.8v5.6c0 3.7-2.7 6.6-6.5 7.6-3.8-1-6.5-3.9-6.5-7.6V6z"/><path d="M9 12l2.2 2.2L15.5 10"/></svg>
+    <span class="mono-label">Proof</span>
+  </a>
+</nav>
+
+<main class="sheet">
+  <p class="lede">Embed, extract and verify self-contained watermarks over HTTP.
+    Same wire spec as the WMK Android app — no database, no retained uploads,
+    no private keys.</p>
+
+  <!-- ── 01 service ─────────────────────────────────────────────── -->
+  <section class="sec" id="service" aria-labelledby="h-service">
+    <div class="sec-head">
+      <span class="mono-label num">01</span>
+      <h2 class="mono-label" id="h-service">Service</h2>
+    </div>
+
+    <div class="verdict tone-neutral" id="hv" role="status" aria-live="polite">
+      <span class="v-ic" id="hv-ic" hidden></span>
+      <span class="spin" id="hv-spin" aria-hidden="true"></span>
+      <div class="v-body">
+        <div class="v-title mono-label" id="hv-title">Checking service</div>
+        <div class="v-detail" id="hv-detail">GET /api/v1/health …</div>
+        <button class="btn-ghost retry" id="hv-retry" hidden>Retry</button>
+      </div>
+    </div>
+
+    <div class="kv-strip">
+      <div class="kv"><div class="kv-in"><span class="mono-label kv-label">Version</span><span class="mono-value kv-value" id="kv-version">…</span></div></div>
+      <div class="kv"><div class="kv-in"><span class="mono-label kv-label">FFmpeg</span><span class="mono-value kv-value" id="kv-ffmpeg">…</span></div></div>
+      <div class="kv"><div class="kv-in"><span class="mono-label kv-label">Storage</span><span class="mono-value kv-value" id="kv-storage">…</span></div></div>
+    </div>
+
+    <noscript>
+      <p class="mono-note" style="margin-top:12px">Live status needs JavaScript.
+        Probe it directly: <code>curl http://localhost:8000/api/v1/health</code>.</p>
+    </noscript>
+  </section>
+
+  <!-- ── 02 endpoints ───────────────────────────────────────────── -->
+  <section class="sec" id="endpoints" aria-labelledby="h-endpoints">
+    <div class="sec-head">
+      <span class="mono-label num">02</span>
+      <h2 class="mono-label" id="h-endpoints">Endpoints</h2>
+    </div>
+
+    <div class="ep"><span class="mono-label ep-m">GET</span><div class="ep-body">
+      <code class="mono-value ep-path">/api/v1/health</code>
+      <p class="ep-desc">Liveness and capability probe: version, ffmpeg, storage.</p>
+    </div></div>
+    <div class="ep"><span class="mono-label ep-m post">POST</span><div class="ep-body">
+      <code class="mono-value ep-path">/api/v1/encode/image</code>
+      <p class="ep-desc">Embed a payload; JSON out with base64 image, PSNR and SSIM.</p>
+    </div></div>
+    <div class="ep"><span class="mono-label ep-m post">POST</span><div class="ep-body">
+      <code class="mono-value ep-path">/api/v1/encode/image/file</code>
+      <p class="ep-desc">Embed a payload; raw image bytes out, ready for &lt;img src&gt;.</p>
+    </div></div>
+    <div class="ep"><span class="mono-label ep-m post">POST</span><div class="ep-body">
+      <code class="mono-value ep-path">/api/v1/encode/video</code>
+      <p class="ep-desc">Embed across video frames; the audio stream is copied when possible.</p>
+    </div></div>
+    <div class="ep"><span class="mono-label ep-m post">POST</span><div class="ep-body">
+      <code class="mono-value ep-path">/api/v1/decode/image</code>
+      <p class="ep-desc">Extract payload and signature verdict from an image.</p>
+    </div></div>
+    <div class="ep"><span class="mono-label ep-m post">POST</span><div class="ep-body">
+      <code class="mono-value ep-path">/api/v1/decode/video</code>
+      <p class="ep-desc">Extract from video; 12 frames by default, bounded by max_frames.</p>
+    </div></div>
+    <div class="ep"><span class="mono-label ep-m post">POST</span><div class="ep-body">
+      <code class="mono-value ep-path">/api/v1/verify/image</code>
+      <p class="ep-desc">Extraction plus signature verification in one call.</p>
+    </div></div>
+    <div class="ep"><span class="mono-label ep-m">GET</span><div class="ep-body">
+      <code class="mono-value ep-path">/docs</code>
+      <p class="ep-desc">Interactive OpenAPI UI (Swagger). Also /openapi.json and /redoc.</p>
+    </div></div>
+
+    <p class="mono-note" style="margin-top:14px">Encode is deliberately unsigned: this
+      API never accepts a private key. Sign offline with
+      <code>wmark encode --key …</code>.</p>
+  </section>
+
+  <!-- ── 03 try it ──────────────────────────────────────────────── -->
+  <section class="sec" id="try" aria-labelledby="h-try">
+    <div class="sec-head">
+      <span class="mono-label num">03</span>
+      <h2 class="mono-label" id="h-try">Try it</h2>
+    </div>
+
+    <div class="code">
+      <div class="code-head">
+        <span class="mono-label">Encode · image → JSON</span>
+        <button class="copy" data-copy="c1">Copy</button>
+      </div>
+      <pre id="c1">curl -s -X POST http://localhost:8000/api/v1/encode/image \
+  -F file=@photo.png \
+  -F owner="Ada Lovelace" \
+  -F website="https://example.com" \
+  -F message="first edition"</pre>
+    </div>
+
+    <div class="code">
+      <div class="code-head">
+        <span class="mono-label">Decode · image → payload</span>
+        <button class="copy" data-copy="c2">Copy</button>
+      </div>
+      <pre id="c2">curl -s -X POST http://localhost:8000/api/v1/decode/image \
+  -F file=@photo_watermarked.png \
+  -F pubkey="$PUBKEY"</pre>
+    </div>
+
+    <div class="code">
+      <div class="code-head">
+        <span class="mono-label">Verify · signature verdict</span>
+        <button class="copy" data-copy="c3">Copy</button>
+      </div>
+      <pre id="c3">curl -s -X POST http://localhost:8000/api/v1/verify/image \
+  -F file=@photo_watermarked.png \
+  -F pubkey="$PUBKEY"</pre>
+    </div>
+
+    <p class="mono-note">Replace localhost:8000 with your host. Fields are
+      multipart/form-data; <code>owner</code> is the only required one.
+      <code>pubkey</code> is the signer’s 32-byte Ed25519 key in hex — omit it
+      to extract without verifying.</p>
+  </section>
+
+  <!-- ── 04 proof boundary ──────────────────────────────────────── -->
+  <section class="sec" id="proof" aria-labelledby="h-proof">
+    <div class="sec-head">
+      <span class="mono-label num">04</span>
+      <h2 class="mono-label" id="h-proof">What this proves</h2>
+    </div>
+
+    <div class="proof-notes">
+      <p class="mono-note">EXTRACTION shows bytes carried by the pixels. VERIFICATION
+        shows those bytes were signed by the matching private key. NEITHER proves who
+        physically made the image — a signed stamp can be copied onto other content by
+        anyone who can read it (replay). Treat the key id as the strongest offline
+        signal, not as a notary.</p>
+
+      <p class="mono-note">Extracted URLs and emails are inert
+        text: this service never opens, fetches, or renders them.</p>
+
+      <p class="mono-note">Measured limits: JPEG ≥ 70, crops
+        ≤ 30% and ±2° rotation survive; heavy resize does not
+        (<code>docs/ROBUSTNESS.md</code>).</p>
+    </div>
+  </section>
+
+  <footer class="foot">
+    <div class="foot-links mono-label">
+      <a href="/docs">Docs</a>
+      <a href="/openapi.json">OpenAPI</a>
+      <a href="/redoc">ReDoc</a>
+    </div>
+    <p class="mono-note" id="foot-note">watermark-core · stateless · no database</p>
+  </footer>
+</main>
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  var ICONS = {
+    neutral: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4.5L10 5.5 14 18.5 16.5 12H21"/></svg>',
+    good:    '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8.5 12.2l2.4 2.4 4.6-5"/></svg>',
+    bad:     '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.2 9.2l5.6 5.6M14.8 9.2l-5.6 5.6"/></svg>'
+  };
+
+  var hv = document.getElementById("hv");
+  var hvIc = document.getElementById("hv-ic");
+  var hvSpin = document.getElementById("hv-spin");
+  var hvTitle = document.getElementById("hv-title");
+  var hvDetail = document.getElementById("hv-detail");
+  var hvRetry = document.getElementById("hv-retry");
+
+  function verdict(tone, title, detail, retry) {
+    hv.className = "verdict tone-" + tone;
+    hvTitle.textContent = title;
+    hvDetail.textContent = detail;
+    if (tone === "checking") {
+      hvSpin.hidden = false; hvIc.hidden = true;
+    } else {
+      hvSpin.hidden = true; hvIc.hidden = false;
+      hvIc.innerHTML = ICONS[tone] || ICONS.neutral;
+    }
+    hvRetry.hidden = !retry;
+  }
+
+  function setRow(id, text) { document.getElementById(id).textContent = text; }
+
+  function check() {
+    verdict("checking", "Checking service", "GET /api/v1/health …", false);
+    setRow("kv-version", "…"); setRow("kv-ffmpeg", "…"); setRow("kv-storage", "…");
+    var t0 = performance.now();
+    fetch("/api/v1/health", { cache: "no-store" })
+      .then(function (r) {
+        if (!r.ok) throw new Error("HTTP " + r.status);
+        return r.json();
+      })
+      .then(function (j) {
+        var ms = Math.round(performance.now() - t0);
+        verdict("good", "Service reachable",
+          "watermark-core " + j.version + " · ffmpeg " + (j.ffmpeg ? "available" : "missing") + " · " + ms + " ms", false);
+        setRow("kv-version", j.version || "—");
+        setRow("kv-ffmpeg", j.ffmpeg ? "available" : "missing");
+        setRow("kv-storage", j.storage || "—");
+        setRow("foot-note", "watermark-core " + j.version + " · stateless · no database");
+      })
+      .catch(function (e) {
+        verdict("bad", "Service unreachable",
+          "The API did not respond to /api/v1/health (" + e.message + "). Check that the container is running.", true);
+        setRow("kv-version", "—"); setRow("kv-ffmpeg", "—"); setRow("kv-storage", "—");
+      });
+  }
+
+  hvRetry.addEventListener("click", check);
+  check();
+
+  /* ── Copy buttons: clipboard API with a fallback for plain HTTP hosts ─ */
+  document.querySelectorAll(".copy").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      var text = document.getElementById(btn.dataset.copy).textContent;
+      function done() {
+        btn.classList.add("done");
+        btn.textContent = "Copied";
+        setTimeout(function () { btn.classList.remove("done"); btn.textContent = "Copy"; }, 1500);
+      }
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(done, function () { legacyCopy(text, done); });
+      } else {
+        legacyCopy(text, done);
+      }
+    });
+  });
+
+  function legacyCopy(text, done) {
+    var ta = document.createElement("textarea");
+    ta.value = text;
+    ta.setAttribute("readonly", "");
+    ta.style.position = "fixed"; ta.style.opacity = "0";
+    document.body.appendChild(ta);
+    ta.select();
+    try { document.execCommand("copy"); done(); } catch (e) { /* leave label as Copy */ }
+    document.body.removeChild(ta);
+  }
+
+  /* ── Scrollspy: the active tab tints like the app's bottom nav ────────
+     Rule: the lit tab is the last section whose top has crossed the
+     reading line (25% of the viewport — the band section headers pass
+     through; tighter than the 37.5% used for the phone column, because
+     the PC layout stacks 01 and 02 close enough that a lower line would
+     light Endpoints while Service still fills the screen). At the
+     document's end the last section wins so Proof can light up even when
+     the page cannot scroll it past the line. */
+  var links = {};
+  document.querySelectorAll(".nav a[data-nav]").forEach(function (a) { links[a.dataset.nav] = a; });
+  var order = Array.prototype.map.call(document.querySelectorAll(".sec"), function (s) { return s.id; });
+  var ticking = false;
+  function activate() {
+    var line = window.innerHeight * 0.25;
+    var atEnd = window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 2;
+    var id = order[0];
+    order.forEach(function (k) {
+      var el = document.getElementById(k);
+      if (el && el.getBoundingClientRect().top <= line) id = k;
+    });
+    if (atEnd) id = order[order.length - 1];
+    order.forEach(function (k) {
+      var on = k === id;
+      links[k].classList.toggle("active", on);
+      if (on) links[k].setAttribute("aria-current", "true");
+      else links[k].removeAttribute("aria-current");
+    });
+    ticking = false;
+  }
+  function onScroll() {
+    if (!ticking) { ticking = true; window.requestAnimationFrame(activate); }
+  }
+  window.addEventListener("scroll", onScroll, { passive: true });
+  window.addEventListener("resize", onScroll, { passive: true });
+  activate();
+})();
+</script>
+</body>
+</html>
