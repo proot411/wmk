@@ -130,23 +130,6 @@
   .ep-path { display: block; overflow-wrap: anywhere; }
   .ep-desc { margin: 3px 0 0; font-size: 12.5px; line-height: 17px; color: var(--ink-muted); }
 
-  /* ── Code blocks: sunken sheet with a copy control ─────────────────── */
-  .code { background: var(--paper-sunken); border-radius: 3px; margin-bottom: 16px; }
-  .code-head { display: flex; align-items: center; padding: 8px 8px 8px 14px; border-bottom: 1px solid var(--hairline); }
-  .code-head .mono-label { color: var(--ink-muted); }
-  .code pre {
-    margin: 0; padding: 12px 14px; overflow-x: auto;
-    font-family: "Plex Mono", ui-monospace, monospace; font-size: 12.5px; line-height: 20px; color: var(--ink);
-  }
-  .copy {
-    margin-left: auto; height: 30px; padding: 0 10px; cursor: pointer;
-    background: transparent; color: var(--ink); border: 1px solid var(--hairline); border-radius: 3px;
-    font-family: "Plex Mono", ui-monospace, monospace; font-weight: 500; font-size: 11px; letter-spacing: 1.4px; text-transform: uppercase;
-    transition: border-color 0.15s ease, color 0.15s ease;
-  }
-  .copy:hover { border-color: var(--accent); color: var(--accent); }
-  .copy.done { border-color: var(--verified); color: var(--verified); }
-
   /* ── Buttons (Kit.kt PrimaryButton / GhostButton) ──────────────────── */
   .btn-ghost {
     display: flex; align-items: center; justify-content: center; width: 100%; height: 48px;
@@ -156,7 +139,66 @@
   }
   .btn-ghost:hover { border-color: var(--accent); color: var(--accent); }
   .btn-ghost:active { background: var(--accent-soft); }
+  .btn-ghost { text-decoration: none; }
   .retry { margin-top: 12px; }
+
+  /* ── Encode / decode studio: underline fields + hairline file rows ──── */
+  .pane { margin-bottom: 28px; }
+  .pane-head {
+    display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap;
+    padding-bottom: 8px; border-bottom: 1px solid var(--hairline); margin-bottom: 14px;
+  }
+  .pane-head .ph-main { color: var(--ink); }
+  .pane-head .ph-sub { color: var(--ink-muted); }
+
+  .file {
+    position: relative; display: flex; align-items: center; gap: 12px;
+    border: 1px solid var(--hairline); border-radius: 3px; padding: 11px 13px;
+    margin-bottom: 6px; cursor: pointer; transition: border-color 0.15s ease, background 0.15s ease;
+  }
+  .file:hover, .file.drag { border-color: var(--accent); }
+  .file.drag { background: var(--accent-soft); }
+  .file:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .file input[type="file"] { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+  .file .file-btn { flex: none; color: var(--accent); }
+  .file .file-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink-muted); }
+  .file.has .file-name { color: var(--ink); }
+  .file.bad { border-color: var(--danger); }
+
+  .field { border-bottom: 1px solid var(--hairline); padding: 7px 0 6px; margin-bottom: 13px; transition: border-color 0.15s ease; }
+  .field:focus-within { border-bottom-color: var(--accent); }
+  .field.bad { border-bottom-color: var(--danger); }
+  .field label { display: block; margin-bottom: 5px; color: var(--ink-muted); }
+  .field input, .field textarea {
+    width: 100%; border: 0; background: transparent; outline: none; padding: 0; margin: 0;
+    font-family: "Plex Mono", ui-monospace, monospace; font-weight: 400; font-size: 13px; line-height: 19px;
+    color: var(--ink); resize: vertical;
+  }
+  .field input::placeholder, .field textarea::placeholder { color: var(--ink-muted); opacity: 0.6; }
+  .err { display: block; color: var(--danger); margin: -2px 0 12px; }
+  .err.for-field { margin: 5px 0 13px; }
+
+  .check { display: flex; align-items: center; gap: 9px; margin: 2px 0 16px; cursor: pointer; }
+  .check input { width: 15px; height: 15px; accent-color: var(--accent); margin: 0; flex: none; }
+  .check .mono-label { color: var(--ink-muted); }
+  .check:hover .mono-label { color: var(--ink); }
+
+  .btn-run {
+    display: flex; align-items: center; justify-content: center; width: 100%; height: 52px;
+    background: var(--accent); color: var(--on-accent); border: 0; border-radius: 3px; cursor: pointer;
+    font-family: "Plex Sans", sans-serif; font-weight: 600; font-size: 15px; letter-spacing: 0.4px; text-transform: uppercase;
+    transition: opacity 0.15s ease;
+  }
+  .btn-run:hover { opacity: 0.9; }
+  .btn-run:active { opacity: 0.82; }
+  .btn-run:disabled { opacity: 0.55; cursor: default; }
+
+  .out { margin-top: 16px; }
+  .out-img { display: block; width: 100%; border: 1px solid var(--hairline); }
+  .out-cap { margin-top: 8px; }
+  .out-kv { margin-top: 14px; border-top: 1px solid var(--hairline); }
+  .out .btn-ghost { margin-top: 16px; }
+  .sig-gap { margin-top: 12px; }
 
   /* ── Footer ────────────────────────────────────────────────────────── */
   .foot { margin-top: 34px; padding-top: 16px; border-top: 1px solid var(--hairline); }
@@ -225,6 +267,10 @@
     .proof-notes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 30px; }
     .proof-notes .mono-note { max-width: none; }
     .proof-notes .mono-note + .mono-note { margin-top: 0; }
+
+    /* 03 studio: encoder beside decoder. */
+    .duo { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 40px; align-items: start; }
+    .pane { margin-bottom: 0; }
   }
   .nav a {
     flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center;
@@ -359,49 +405,152 @@
       <code>wmark encode --key …</code>.</p>
   </section>
 
-  <!-- ── 03 try it ──────────────────────────────────────────────── -->
+  <!-- ── 03 encode / decode ─────────────────────────────────────── -->
   <section class="sec" id="try" aria-labelledby="h-try">
     <div class="sec-head">
       <span class="mono-label num">03</span>
-      <h2 class="mono-label" id="h-try">Try it</h2>
+      <h2 class="mono-label" id="h-try">Encode / decode</h2>
     </div>
 
-    <div class="code">
-      <div class="code-head">
-        <span class="mono-label">Encode · image → JSON</span>
-        <button class="copy" data-copy="c1">Copy</button>
+    <div class="duo">
+      <!-- ── encoder ───────────────────────────────────────────── -->
+      <div class="pane">
+        <div class="pane-head">
+          <span class="mono-label ph-main">Encode</span>
+          <span class="mono-label ph-sub">image → watermarked</span>
+        </div>
+
+        <form id="encode-form" novalidate>
+          <div class="file" id="enc-file-row">
+            <input type="file" id="enc-file" aria-label="Image to watermark"
+              accept=".png,.jpg,.jpeg,.webp,.bmp,image/png,image/jpeg,image/webp,image/bmp">
+            <span class="mono-label file-btn">Choose image</span>
+            <span class="mono-value file-name" id="enc-file-name">no image chosen</span>
+          </div>
+          <span class="mono-label err" id="enc-file-err" hidden>Choose a PNG, JPEG, WebP or BMP up to 24 MB</span>
+
+          <div class="field" id="enc-owner-f">
+            <label class="mono-label" for="enc-owner">Owner · required</label>
+            <input class="mono-value" id="enc-owner" autocomplete="off" spellcheck="false" placeholder="Ada Lovelace">
+          </div>
+          <span class="mono-label err for-field" id="enc-owner-err" hidden>Owner is required</span>
+
+          <div class="field" id="enc-website-f">
+            <label class="mono-label" for="enc-website">Website</label>
+            <input class="mono-value" id="enc-website" autocomplete="off" spellcheck="false" placeholder="https://example.com">
+          </div>
+
+          <div class="field" id="enc-email-f">
+            <label class="mono-label" for="enc-email">Email</label>
+            <input class="mono-value" id="enc-email" autocomplete="off" spellcheck="false" placeholder="ada@example.com">
+          </div>
+
+          <div class="field" id="enc-socials-f">
+            <label class="mono-label" for="enc-socials">Socials · comma separated</label>
+            <input class="mono-value" id="enc-socials" autocomplete="off" spellcheck="false" placeholder="@ada, @lovelace">
+          </div>
+
+          <div class="field" id="enc-message-f">
+            <label class="mono-label" for="enc-message">Message</label>
+            <textarea class="mono-value" id="enc-message" rows="2" spellcheck="false" placeholder="first edition"></textarea>
+          </div>
+
+          <div class="field" id="enc-id-f">
+            <label class="mono-label" for="enc-identifier">ID · optional</label>
+            <input class="mono-value" id="enc-identifier" autocomplete="off" spellcheck="false" placeholder="copy 001">
+          </div>
+
+          <button type="submit" class="btn-run" id="enc-run">Encode</button>
+
+          <div class="verdict tone-neutral" id="enc-v" role="status" aria-live="polite" hidden>
+            <span class="v-ic" hidden></span>
+            <span class="spin" aria-hidden="true"></span>
+            <div class="v-body">
+              <div class="v-title mono-label"></div>
+              <div class="v-detail"></div>
+            </div>
+          </div>
+
+          <div class="out" id="enc-out" hidden>
+            <img class="out-img" id="enc-img" alt="Watermarked output">
+            <div class="mono-note out-cap" id="enc-cap"></div>
+            <div class="out-kv" id="enc-kv"></div>
+            <a class="btn-ghost" id="enc-dl" download>Download image</a>
+          </div>
+
+          <noscript>
+            <p class="mono-note" style="margin-top:12px">The form needs JavaScript —
+              POST multipart to <code>/api/v1/encode/image</code> instead.</p>
+          </noscript>
+        </form>
       </div>
-      <pre id="c1">curl -s -X POST http://localhost:8000/api/v1/encode/image \
-  -F file=@photo.png \
-  -F owner="Ada Lovelace" \
-  -F website="https://example.com" \
-  -F message="first edition"</pre>
-    </div>
 
-    <div class="code">
-      <div class="code-head">
-        <span class="mono-label">Decode · image → payload</span>
-        <button class="copy" data-copy="c2">Copy</button>
+      <!-- ── decoder ───────────────────────────────────────────── -->
+      <div class="pane">
+        <div class="pane-head">
+          <span class="mono-label ph-main">Decode</span>
+          <span class="mono-label ph-sub">image → payload + verdict</span>
+        </div>
+
+        <form id="decode-form" novalidate>
+          <div class="file" id="dec-file-row">
+            <input type="file" id="dec-file" aria-label="Watermarked image"
+              accept=".png,.jpg,.jpeg,.webp,.bmp,image/png,image/jpeg,image/webp,image/bmp">
+            <span class="mono-label file-btn">Choose image</span>
+            <span class="mono-value file-name" id="dec-file-name">no image chosen</span>
+          </div>
+          <span class="mono-label err" id="dec-file-err" hidden>Choose a PNG, JPEG, WebP or BMP up to 24 MB</span>
+
+          <div class="field" id="dec-key-f">
+            <label class="mono-label" for="dec-key">Public key · hex 32 bytes · optional</label>
+            <input class="mono-value" id="dec-key" autocomplete="off" spellcheck="false"
+              inputmode="latin" placeholder="empty = extract without verifying">
+          </div>
+          <span class="mono-label err for-field" id="dec-key-err" hidden>Must be 64 hex characters</span>
+
+          <label class="check">
+            <input type="checkbox" id="dec-auto">
+            <span class="mono-label">Auto · brute-force a damaged header</span>
+          </label>
+
+          <button type="submit" class="btn-run" id="dec-run">Decode</button>
+
+          <div class="verdict tone-neutral" id="dec-v" role="status" aria-live="polite" hidden>
+            <span class="v-ic" hidden></span>
+            <span class="spin" aria-hidden="true"></span>
+            <div class="v-body">
+              <div class="v-title mono-label"></div>
+              <div class="v-detail"></div>
+            </div>
+          </div>
+
+          <div class="verdict tone-neutral sig-gap" id="sig-v" role="status" aria-live="polite" hidden>
+            <span class="v-ic" hidden></span>
+            <span class="spin" aria-hidden="true"></span>
+            <div class="v-body">
+              <div class="v-title mono-label"></div>
+              <div class="v-detail"></div>
+            </div>
+          </div>
+
+          <div class="out" id="dec-out" hidden>
+            <div class="out-kv" id="dec-kv"></div>
+            <p class="mono-note out-cap" id="dec-warn" hidden></p>
+          </div>
+
+          <noscript>
+            <p class="mono-note" style="margin-top:12px">The form needs JavaScript —
+              POST multipart to <code>/api/v1/decode/image</code> instead.</p>
+          </noscript>
+        </form>
       </div>
-      <pre id="c2">curl -s -X POST http://localhost:8000/api/v1/decode/image \
-  -F file=@photo_watermarked.png \
-  -F pubkey="$PUBKEY"</pre>
     </div>
 
-    <div class="code">
-      <div class="code-head">
-        <span class="mono-label">Verify · signature verdict</span>
-        <button class="copy" data-copy="c3">Copy</button>
-      </div>
-      <pre id="c3">curl -s -X POST http://localhost:8000/api/v1/verify/image \
-  -F file=@photo_watermarked.png \
-  -F pubkey="$PUBKEY"</pre>
-    </div>
-
-    <p class="mono-note">Replace localhost:8000 with your host. Fields are
-      multipart/form-data; <code>owner</code> is the only required one.
-      <code>pubkey</code> is the signer’s 32-byte Ed25519 key in hex — omit it
-      to extract without verifying.</p>
+    <p class="mono-note" style="margin-top:18px">Everything runs against this
+      page’s own origin — no third-party calls. Encode is deliberately unsigned:
+      this API never accepts a private key, so sign offline with
+      <code>wmark encode --key …</code>. The decoder renders extracted URLs and
+      emails as inert text.</p>
   </section>
 
   <!-- ── 04 proof boundary ──────────────────────────────────────── -->
@@ -445,26 +594,32 @@
   var ICONS = {
     neutral: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4.5L10 5.5 14 18.5 16.5 12H21"/></svg>',
     good:    '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8.5 12.2l2.4 2.4 4.6-5"/></svg>',
-    bad:     '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.2 9.2l5.6 5.6M14.8 9.2l-5.6 5.6"/></svg>'
+    bad:     '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.2 9.2l5.6 5.6M14.8 9.2l-5.6 5.6"/></svg>',
+    warn:    '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7.6v5"/><path d="M12 16.2h.01"/></svg>'
   };
 
+  /* Shared verdict renderer: tone + title + detail, spinner while checking. */
+  function setVerdict(root, tone, title, detail) {
+    root.hidden = false;
+    root.classList.remove("tone-neutral", "tone-accent", "tone-good", "tone-bad", "tone-warn");
+    root.classList.add("tone-" + tone);
+    root.querySelector(".v-title").textContent = title;
+    root.querySelector(".v-detail").textContent = detail;
+    var spin = root.querySelector(".spin");
+    var ic = root.querySelector(".v-ic");
+    if (tone === "checking") {
+      spin.hidden = false; ic.hidden = true;
+    } else {
+      spin.hidden = true; ic.hidden = false;
+      ic.innerHTML = ICONS[tone] || ICONS.neutral;
+    }
+  }
+
   var hv = document.getElementById("hv");
-  var hvIc = document.getElementById("hv-ic");
-  var hvSpin = document.getElementById("hv-spin");
-  var hvTitle = document.getElementById("hv-title");
-  var hvDetail = document.getElementById("hv-detail");
   var hvRetry = document.getElementById("hv-retry");
 
   function verdict(tone, title, detail, retry) {
-    hv.className = "verdict tone-" + tone;
-    hvTitle.textContent = title;
-    hvDetail.textContent = detail;
-    if (tone === "checking") {
-      hvSpin.hidden = false; hvIc.hidden = true;
-    } else {
-      hvSpin.hidden = true; hvIc.hidden = false;
-      hvIc.innerHTML = ICONS[tone] || ICONS.neutral;
-    }
+    setVerdict(hv, tone, title, detail);
     hvRetry.hidden = !retry;
   }
 
@@ -498,33 +653,256 @@
   hvRetry.addEventListener("click", check);
   check();
 
-  /* ── Copy buttons: clipboard API with a fallback for plain HTTP hosts ─ */
-  document.querySelectorAll(".copy").forEach(function (btn) {
-    btn.addEventListener("click", function () {
-      var text = document.getElementById(btn.dataset.copy).textContent;
-      function done() {
-        btn.classList.add("done");
-        btn.textContent = "Copied";
-        setTimeout(function () { btn.classList.remove("done"); btn.textContent = "Copy"; }, 1500);
-      }
-      if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(text).then(done, function () { legacyCopy(text, done); });
+  /* ── Studio: the encoder and decoder as forms ────────────────────── */
+  var IMG_EXT = /\.(png|jpe?g|webp|bmp)$/i;
+  var MAX_FILE = 24 * 1024 * 1024;
+
+  function bytes(n) {
+    if (n < 1024 * 1024) return Math.max(1, Math.round(n / 1024)) + " KB";
+    return (n / (1024 * 1024)).toFixed(1) + " MB";
+  }
+  function validImage(f) { return !!f && IMG_EXT.test(f.name || "") && f.size > 0 && f.size <= MAX_FILE; }
+
+  function fillKv(container, rows) {
+    container.textContent = "";
+    rows.forEach(function (r) {
+      if (r[1] === null || r[1] === undefined || r[1] === "") return;
+      var kv = document.createElement("div"); kv.className = "kv";
+      var inn = document.createElement("div"); inn.className = "kv-in";
+      var l = document.createElement("span"); l.className = "mono-label kv-label"; l.textContent = r[0];
+      var v = document.createElement("span"); v.className = "mono-value kv-value"; v.textContent = r[1];
+      inn.appendChild(l); inn.appendChild(v); kv.appendChild(inn); container.appendChild(kv);
+    });
+  }
+
+  function fieldFail(fieldId, errId, msg) {
+    document.getElementById(fieldId).classList.add("bad");
+    var e = document.getElementById(errId);
+    e.textContent = msg; e.hidden = false;
+  }
+  function fieldClear(fieldId, errId) {
+    document.getElementById(fieldId).classList.remove("bad");
+    document.getElementById(errId).hidden = true;
+  }
+
+  function fileRow(rowId, inputId, nameId, errId) {
+    var row = document.getElementById(rowId);
+    var input = document.getElementById(inputId);
+    var name = document.getElementById(nameId);
+    var err = document.getElementById(errId);
+    function refresh() {
+      var f = input.files && input.files[0];
+      if (f) {
+        row.classList.add("has"); row.classList.remove("bad");
+        name.textContent = f.name + " · " + bytes(f.size);
+        err.hidden = true;
       } else {
-        legacyCopy(text, done);
+        row.classList.remove("has");
+        name.textContent = "no image chosen";
+      }
+    }
+    input.addEventListener("change", refresh);
+    row.addEventListener("dragover", function (e) { e.preventDefault(); row.classList.add("drag"); });
+    row.addEventListener("dragleave", function () { row.classList.remove("drag"); });
+    row.addEventListener("drop", function (e) {
+      e.preventDefault(); row.classList.remove("drag");
+      if (e.dataTransfer && e.dataTransfer.files.length) {
+        input.files = e.dataTransfer.files;
+        refresh();
       }
     });
+    return {
+      file: function () { return input.files && input.files[0]; },
+      clear: function () { row.classList.remove("bad"); err.hidden = true; },
+      fail: function (msg) {
+        row.classList.add("bad"); err.textContent = msg; err.hidden = false;
+      }
+    };
+  }
+
+  /* ---------------------------------------------------------------- encode */
+  var encForm = document.getElementById("encode-form");
+  var encFile = fileRow("enc-file-row", "enc-file", "enc-file-name", "enc-file-err");
+  var encRun = document.getElementById("enc-run");
+  var encV = document.getElementById("enc-v");
+  var encOut = document.getElementById("enc-out");
+
+  encForm.addEventListener("submit", function (e) {
+    e.preventDefault();
+    fieldClear("enc-owner-f", "enc-owner-err");
+    encFile.clear();
+
+    var file = encFile.file();
+    var owner = document.getElementById("enc-owner").value.trim();
+    var bad = false;
+    if (!file) { encFile.fail("Choose an image to stamp"); bad = true; }
+    else if (!validImage(file)) { encFile.fail("PNG, JPEG, WebP or BMP up to 24 MB"); bad = true; }
+    if (!owner) { fieldFail("enc-owner-f", "enc-owner-err", "Owner is required"); bad = true; }
+    if (bad) {
+      encOut.hidden = true;
+      setVerdict(encV, "bad", "Check the form", "Fix the marked fields, then run encode again.");
+      return;
+    }
+
+    var fd = new FormData();
+    fd.append("file", file, file.name);
+    fd.append("owner", owner);
+    fd.append("website", document.getElementById("enc-website").value.trim());
+    fd.append("socials", document.getElementById("enc-socials").value.trim());
+    fd.append("email", document.getElementById("enc-email").value.trim());
+    fd.append("message", document.getElementById("enc-message").value);
+    fd.append("identifier", document.getElementById("enc-identifier").value.trim());
+
+    encRun.disabled = true; encRun.textContent = "Encoding…";
+    encOut.hidden = true;
+    setVerdict(encV, "checking", "Embedding payload", "POST /api/v1/encode/image …");
+
+    fetch("/api/v1/encode/image", { method: "POST", body: fd })
+      .then(function (r) {
+        return r.json().catch(function () { return null; }).then(function (j) {
+          if (!r.ok || !j || j.detail) {
+            throw new Error(j && j.detail ? String(j.detail) : "HTTP " + r.status);
+          }
+          return j;
+        });
+      })
+      .then(function (j) {
+        var src = "data:" + (j.content_type || "image/png") + ";base64," + j.image_base64;
+        document.getElementById("enc-img").src = src;
+        document.getElementById("enc-cap").textContent =
+          (j.filename || "watermarked") + " · " + bytes(j.bytes);
+        fillKv(document.getElementById("enc-kv"), [
+          ["PSNR", j.psnr + " dB"],
+          ["SSIM", String(j.ssim)],
+          ["Payload", j.payload_bytes + " bytes"],
+          ["Frame", j.frame_bits + " bits"]
+        ]);
+        var dl = document.getElementById("enc-dl");
+        dl.href = src;
+        dl.setAttribute("download", j.filename || "watermarked.png");
+        encOut.hidden = false;
+        setVerdict(encV, "good", "Watermarked",
+          "PSNR " + j.psnr + " dB · SSIM " + j.ssim + " · " + bytes(j.bytes));
+      })
+      .catch(function (err) {
+        encOut.hidden = true;
+        setVerdict(encV, "bad", "Encode failed", err.message || "request failed");
+      })
+      .finally(function () {
+        encRun.disabled = false; encRun.textContent = "Encode";
+      });
   });
 
-  function legacyCopy(text, done) {
-    var ta = document.createElement("textarea");
-    ta.value = text;
-    ta.setAttribute("readonly", "");
-    ta.style.position = "fixed"; ta.style.opacity = "0";
-    document.body.appendChild(ta);
-    ta.select();
-    try { document.execCommand("copy"); done(); } catch (e) { /* leave label as Copy */ }
-    document.body.removeChild(ta);
+  /* ---------------------------------------------------------------- decode */
+  var decForm = document.getElementById("decode-form");
+  var decFile = fileRow("dec-file-row", "dec-file", "dec-file-name", "dec-file-err");
+  var decRun = document.getElementById("dec-run");
+  var decV = document.getElementById("dec-v");
+  var sigV = document.getElementById("sig-v");
+  var decOut = document.getElementById("dec-out");
+
+  function sigVerdict(payload, sig) {
+    if (!sig) {
+      if (payload && payload.has_signature) {
+        setVerdict(sigV, "neutral", "Signature carried",
+          "Add the signer’s public key above to verify it.");
+      } else {
+        setVerdict(sigV, "neutral", "Unsigned", "This payload carries no Ed25519 signature.");
+      }
+      return;
+    }
+    if (sig.present && sig.valid) {
+      if (sig.key_id_match === false) {
+        setVerdict(sigV, "warn", "Signed · foreign key",
+          "Valid signature under an embedded key you did not supply.");
+      } else {
+        setVerdict(sigV, "good", "Signed · key matched",
+          sig.pubkey_source === "payload"
+            ? "Ed25519 signature valid against the embedded key."
+            : "Ed25519 signature valid against your key.");
+      }
+      return;
+    }
+    if (sig.present) {
+      setVerdict(sigV, "bad", "Signature invalid", sig.error || "Verification failed.");
+      return;
+    }
+    setVerdict(sigV, "neutral", "Unsigned", "This payload carries no Ed25519 signature.");
   }
+
+  decForm.addEventListener("submit", function (e) {
+    e.preventDefault();
+    fieldClear("dec-key-f", "dec-key-err");
+    decFile.clear();
+
+    var file = decFile.file();
+    var key = document.getElementById("dec-key").value.trim();
+    var bad = false;
+    if (!file) { decFile.fail("Choose an image to read"); bad = true; }
+    else if (!validImage(file)) { decFile.fail("PNG, JPEG, WebP or BMP up to 24 MB"); bad = true; }
+    if (key && !/^[0-9a-fA-F]{64}$/.test(key)) {
+      fieldFail("dec-key-f", "dec-key-err", "Must be 64 hex characters (32 bytes)");
+      bad = true;
+    }
+    if (bad) {
+      decOut.hidden = true; sigV.hidden = true;
+      setVerdict(decV, "bad", "Check the form", "Fix the marked fields, then run decode again.");
+      return;
+    }
+
+    var fd = new FormData();
+    fd.append("file", file, file.name);
+    if (key) fd.append("pubkey", key);
+    fd.append("auto", document.getElementById("dec-auto").checked ? "true" : "false");
+
+    decRun.disabled = true; decRun.textContent = "Reading…";
+    decOut.hidden = true; sigV.hidden = true;
+    setVerdict(decV, "checking", "Extracting payload", "POST /api/v1/decode/image …");
+
+    fetch("/api/v1/decode/image", { method: "POST", body: fd })
+      .then(function (r) {
+        return r.json().catch(function () { return null; }).then(function (j) {
+          if (!r.ok || !j || j.detail) {
+            throw new Error(j && j.detail ? String(j.detail) : "HTTP " + r.status);
+          }
+          return j;
+        });
+      })
+      .then(function (j) {
+        if (!j.found) {
+          decOut.hidden = true; sigV.hidden = true;
+          setVerdict(decV, "bad", "No watermark found",
+            j.error || "Nothing decodable in this image.");
+          return;
+        }
+        var p = j.payload || {};
+        var socials = Array.isArray(p.socials) ? p.socials.join(", ") : p.socials;
+        fillKv(document.getElementById("dec-kv"), [
+          ["Owner", p.owner],
+          ["Website", p.website],
+          ["Socials", socials],
+          ["Email", p.email],
+          ["Message", p.message],
+          ["ID", p.identifier],
+          ["Key id", p.key_id]
+        ]);
+        var warn = document.getElementById("dec-warn");
+        warn.textContent = j.warning || "";
+        warn.hidden = !j.warning;
+        decOut.hidden = false;
+        setVerdict(decV, "good", "Payload extracted",
+          "confidence " + j.confidence +
+          (j.rs_corrections ? " · RS corrections " + j.rs_corrections : ""));
+        sigVerdict(p, j.signature);
+      })
+      .catch(function (err) {
+        decOut.hidden = true; sigV.hidden = true;
+        setVerdict(decV, "bad", "Decode failed", err.message || "request failed");
+      })
+      .finally(function () {
+        decRun.disabled = false; decRun.textContent = "Decode";
+      });
+  });
 
   /* ── Scrollspy: the active tab tints like the app's bottom nav ────────
      Rule: the lit tab is the last section whose top has crossed the

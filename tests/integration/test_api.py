@@ -64,6 +64,24 @@ def test_index_serves_html_to_browsers():
     assert "/api/v1/health" in r.text
 
 
+def test_index_has_encode_decode_forms():
+    """The try-it section is a real UI: two forms posting to the API, no curl."""
+    r = client.get("/", headers={"Accept": "text/html"})
+    html = r.text
+    assert 'id="encode-form"' in html
+    assert 'id="decode-form"' in html
+    # forms call the image endpoints directly from the page
+    assert "/api/v1/encode/image" in html
+    assert "/api/v1/decode/image" in html
+    # the old copyable curl blocks are gone
+    assert 'class="copy"' not in html
+    assert "curl -s -X POST" not in html
+    # required inputs the JS validates
+    for fid in ("enc-file", "enc-owner", "dec-file", "dec-key",
+                "enc-run", "dec-run", "enc-v", "dec-v", "sig-v"):
+        assert f'id="{fid}"' in html, fid
+
+
 def test_index_serves_json_to_api_clients():
     """Default clients (curl, SDKs) still get the machine-readable index."""
     r = client.get("/", headers={"Accept": "*/*"})
