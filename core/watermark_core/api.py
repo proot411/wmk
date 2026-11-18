@@ -114,6 +114,27 @@ def _pubkey(hex_or_bytes: Optional[str]) -> Optional[bytes]:
 
 
 # --------------------------------------------------------------------- routes
+@app.get("/")
+def index() -> dict[str, Any]:
+    """Service index — the base URL is not a dead end."""
+    return {
+        "service": "watermark-api",
+        "version": __version__,
+        "docs": "/docs",
+        "redoc": "/redoc",
+        "health": "/api/v1/health",
+        "endpoints": {
+            "POST /api/v1/encode/image": "embed payload (unsigned; sign offline with wmark --key)",
+            "POST /api/v1/encode/image/file": "embed payload, raw image bytes out",
+            "POST /api/v1/encode/video": "embed payload across video frames",
+            "POST /api/v1/decode/image": "extract + verify from an image",
+            "POST /api/v1/decode/video": "extract + verify from a video",
+            "POST /api/v1/verify/image": "signature verdict only",
+        },
+        "note": "Stateless: no database, no uploads retained, no private keys accepted.",
+    }
+
+
 @app.get("/api/v1/health")
 def health() -> dict[str, Any]:
     from .video import have_ffmpeg
