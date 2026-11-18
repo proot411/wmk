@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">WMK Studio</string>
+
+    <string name="nav_stamp">STAMP</string>
+    <string name="nav_scan">SCAN</string>
+    <string name="nav_keys">KEYS</string>
+
+    <string name="camera_permission_rationale">Camera access lets you shoot a photo to stamp or read. You can also pick an existing image instead.</string>
+    <string name="camera_permission_denied">Camera permission is off. Enable it in system settings, or pick an image from the gallery.</string>
+</resources>

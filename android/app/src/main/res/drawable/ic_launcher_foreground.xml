@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  A stamped seal: square frame with a corner cut (the press mark) and three
+  signal bars inside — the watermark signal hidden in the carrier.
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#F6F4EF"
+        android:strokeWidth="5"
+        android:strokeLineJoin="miter"
+        android:pathData="M34,30 L74,30 L78,34 L78,74 L34,74 Z" />
+    <path
+        android:fillColor="#BF3C17"
+        android:pathData="M42,42 L66,42 L66,48 L42,48 Z" />
+    <path
+        android:fillColor="#F6F4EF"
+        android:pathData="M42,54 L66,54 L66,59 L42,59 Z" />
+    <path
+        android:fillColor="#F6F4EF"
+        android:pathData="M42,63 L58,63 L58,67 L42,67 Z" />
+</vector>
