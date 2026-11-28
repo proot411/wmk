@@ -1,0 +1,16 @@
+{
+  "captured_at": "2026-11-28T09:52:19+0800",
+  "hostname": "wolfplayz-HP-ProBook-450-G1",
+  "platform": "Linux-6.8.0-147-generic-x86_64-with-glibc2.39",
+  "python": "3.12.3",
+  "cpu_count": 4,
+  "opencv": "5.0.0",
+  "numpy": "1.26.4",
+  "pillow": "12.3.0",
+  "reedsolo": "1.7.0",
+  "scikit-image": "0.26.0",
+  "torch": "2.15.0+cpu",
+  "lpips": "0.1.4",
+  "mem_total_gb": 16.2,
+  "git_commit": "16164bb"
+}

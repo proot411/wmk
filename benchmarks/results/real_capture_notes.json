@@ -1,0 +1,7 @@
+{
+ "checked_at": "2026-11-28 09:52:24",
+ "adb_devices": [],
+ "device_available": false,
+ "status": "NO_DEVICE",
+ "detail": "No Android device/emulator attached (adb empty); real Android capture NOT executed - recorded as missing evidence, not as a pass."
+}

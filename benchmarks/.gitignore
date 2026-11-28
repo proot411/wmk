@@ -1,0 +1,23 @@
+# Large / regenerable benchmark artifacts are NOT committed.
+# Committed: *.py, README.md, dataset/manifest.json, results/, reports/.
+baseline/
+dataset/images/
+visual_comparisons/
+logs/
+keys/
+# per-suite evidence images (original / watermarked / altered / diff maps)
+jpeg/
+resizing/
+cropping/
+rotation/
+color/
+filtering/
+format_conversion/
+screenshots/
+combined/
+thresholds/
+stochastic/
+fp/
+integrity/
+spot/
+auto_calib/
