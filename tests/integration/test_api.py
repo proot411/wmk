@@ -244,3 +244,149 @@ def test_decode_garbage_json_shape(sample_png):
     r = client.post("/api/v1/decode/image", files=_files(sample_png))
     body = r.json()
     assert "found" in body and "error" in body
+
+
+# --------------------------------------------------------------- batch encode
+def _batch(pairs: list[tuple[str, bytes]]) -> list:
+    """Repeated ``file`` parts.  httpx wants the top-level list-of-pairs
+    form; ``{"file": [tuple, tuple]}`` is not encodable (0.28)."""
+    return [("file", (n, b, "application/octet-stream")) for n, b in pairs]
+
+
+def test_encode_single_file_keeps_legacy_flat_shape(sample_png):
+    """One file in → the original flat object, never a results[] wrapper."""
+    r = client.post("/api/v1/encode/image", files=_files(sample_png),
+                    data={"owner": "alice"})
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert "results" not in body and "count" not in body
+    assert "image_base64" in body and body["filename"].endswith("_watermarked.png")
+
+
+def test_encode_batch_three_files_roundtrip(sample_png):
+    r = client.post(
+        "/api/v1/encode/image",
+        files=_batch([(f"art_{i}.png", sample_png) for i in range(3)]),
+        data={"owner": "batch owner", "identifier": "b-42"},
+    )
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert body["count"] == 3 and body["ok"] == 3 and body["errors"] == 0
+    assert len(body["results"]) == 3
+    for i, entry in enumerate(body["results"]):
+        assert entry["ok"] is True
+        assert entry["index"] == i
+        assert entry["input"] == f"art_{i}.png"
+        assert entry["filename"] == f"art_{i}_watermarked.png"
+        assert entry["psnr"] >= 30
+        assert entry["content_type"] == "image/png"
+        assert len(base64.b64decode(entry["image_base64"])) > 1000
+
+    # every output decodes to the shared payload
+    wm = base64.b64decode(body["results"][2]["image_base64"])
+    d = client.post("/api/v1/decode/image", files=_files(wm, "wm.png")).json()
+    assert d["found"] is True
+    assert d["payload"]["owner"] == "batch owner"
+    assert d["payload"]["identifier"] == "b-42"
+
+
+def test_encode_batch_reports_per_file_failure(sample_png):
+    """One corrupt file must not sink the batch; it fails in place."""
+    r = client.post(
+        "/api/v1/encode/image",
+        files=_batch([("good.png", sample_png), ("broken.png", b"\x00" * 64)]),
+        data={"owner": "alice"},
+    )
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert body["count"] == 2 and body["ok"] == 1 and body["errors"] == 1
+    good, bad = body["results"]
+    assert good["ok"] is True and "image_base64" in good
+    assert bad["ok"] is False
+    assert bad["kind"] == "encode_failed"
+    assert bad["detail"] and "could not decode" in bad["detail"]
+
+
+def test_encode_batch_rejects_too_many_files(sample_png):
+    pairs = [(f"{i}.png", sample_png) for i in range(17)]
+    r = client.post("/api/v1/encode/image", files=_batch(pairs),
+                    data={"owner": "alice"})
+    assert r.status_code == 413
+    assert r.json()["kind"] == "too_many"
+
+
+def test_encode_batch_validates_payload_before_files(sample_png):
+    """A missing owner is a 422 for the whole batch, files untouched."""
+    r = client.post("/api/v1/encode/image",
+                    files=_batch([("a.png", sample_png), ("b.png", sample_png)]),
+                    data={})
+    assert r.status_code == 422
+
+
+def test_encode_file_batch_returns_zip(sample_png):
+    import io as _io
+    import zipfile
+
+    r = client.post(
+        "/api/v1/encode/image/file",
+        files=_batch([("one.png", sample_png), ("two.jpg", sample_png)]),
+        data={"owner": "alice"},
+    )
+    assert r.status_code == 200, r.text
+    assert r.headers["content-type"].startswith("application/zip")
+    assert r.headers["x-watermark-count"] == "2"
+    with zipfile.ZipFile(_io.BytesIO(r.content)) as zf:
+        names = zf.namelist()
+        assert names == ["one_watermarked.png", "two_watermarked.jpg"]
+        assert len(zf.read(names[0])) > 1000
+
+
+def test_encode_file_batch_keeps_failures_in_archive(sample_png):
+    import io as _io
+    import zipfile
+
+    r = client.post(
+        "/api/v1/encode/image/file",
+        files=_batch([("good.png", sample_png), ("bad.png", b"junk")]),
+        data={"owner": "alice"},
+    )
+    assert r.status_code == 200, r.text
+    assert r.headers["x-watermark-failed"] == "1"
+    with zipfile.ZipFile(_io.BytesIO(r.content)) as zf:
+        assert "good_watermarked.png" in zf.namelist()
+        assert "FAILED.txt" in zf.namelist()
+        assert "bad.png" in zf.read("FAILED.txt").decode()
+
+
+def test_encode_file_single_still_raw_bytes(sample_png):
+    """The single-file path of /file is unchanged: raw image, not a ZIP."""
+    r = client.post("/api/v1/encode/image/file", files=_files(sample_png),
+                    data={"owner": "alice"})
+    assert r.status_code == 200
+    assert r.headers["content-type"].startswith("image/")
+    assert r.content[:2] in (b"\x89P", b"\xff\xd8")  # PNG or JPEG magic
+
+
+def test_encode_too_small_image_is_422_not_500():
+    """EngineError (payload does not fit) is a client error, never a 500."""
+    ok, buf = cv2.imencode(".png", np.zeros((64, 64, 3), np.uint8))
+    assert ok
+    r = client.post("/api/v1/encode/image", files=_files(buf.tobytes()),
+                    data={"owner": "alice"})
+    assert r.status_code == 422
+    assert r.json()["kind"] == "encode_failed"
+    assert "too small" in r.json()["detail"]
+
+
+def test_encode_batch_too_small_file_fails_in_place(sample_png):
+    ok, buf = cv2.imencode(".png", np.zeros((64, 64, 3), np.uint8))
+    r = client.post(
+        "/api/v1/encode/image",
+        files=_batch([("big.png", sample_png), ("tiny.png", buf.tobytes())]),
+        data={"owner": "alice"},
+    )
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert body["ok"] == 1 and body["errors"] == 1
+    assert body["results"][1]["ok"] is False
+    assert "too small" in body["results"][1]["detail"]

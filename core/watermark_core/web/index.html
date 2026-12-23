@@ -198,6 +198,9 @@
   .out-cap { margin-top: 8px; }
   .out-kv { margin-top: 14px; border-top: 1px solid var(--hairline); }
   .out .btn-ghost { margin-top: 16px; }
+  /* batch results: one download row per encoded file */
+  .out-links { margin-top: 16px; display: flex; flex-direction: column; gap: 8px; }
+  .out-links .btn-ghost { margin-top: 0; height: 40px; font-size: 13px; }
   .sig-gap { margin-top: 12px; }
 
   /* ── Footer ────────────────────────────────────────────────────────── */
@@ -422,12 +425,12 @@
 
         <form id="encode-form" novalidate>
           <div class="file" id="enc-file-row">
-            <input type="file" id="enc-file" aria-label="Image to watermark"
+            <input type="file" id="enc-file" aria-label="Images to watermark" multiple
               accept=".png,.jpg,.jpeg,.webp,.bmp,image/png,image/jpeg,image/webp,image/bmp">
-            <span class="mono-label file-btn">Choose image</span>
-            <span class="mono-value file-name" id="enc-file-name">no image chosen</span>
+            <span class="mono-label file-btn">Choose images</span>
+            <span class="mono-value file-name" id="enc-file-name">no images chosen</span>
           </div>
-          <span class="mono-label err" id="enc-file-err" hidden>Choose a PNG, JPEG, WebP or BMP up to 24 MB</span>
+          <span class="mono-label err" id="enc-file-err" hidden>Choose up to 16 PNG, JPEG, WebP or BMP images, 24 MB each</span>
 
           <div class="field" id="enc-owner-f">
             <label class="mono-label" for="enc-owner">Owner · required</label>
@@ -476,6 +479,7 @@
             <div class="mono-note out-cap" id="enc-cap"></div>
             <div class="out-kv" id="enc-kv"></div>
             <a class="btn-ghost" id="enc-dl" download>Download image</a>
+            <div class="out-links" id="enc-links" hidden></div>
           </div>
 
           <noscript>
@@ -685,20 +689,28 @@
     document.getElementById(errId).hidden = true;
   }
 
-  function fileRow(rowId, inputId, nameId, errId) {
+  function fileRow(rowId, inputId, nameId, errId, emptyLabel) {
     var row = document.getElementById(rowId);
     var input = document.getElementById(inputId);
     var name = document.getElementById(nameId);
     var err = document.getElementById(errId);
+    function list() {
+      return input.files ? Array.prototype.slice.call(input.files) : [];
+    }
     function refresh() {
-      var f = input.files && input.files[0];
-      if (f) {
+      var fs = list();
+      if (fs.length) {
         row.classList.add("has"); row.classList.remove("bad");
-        name.textContent = f.name + " · " + bytes(f.size);
+        if (fs.length === 1) {
+          name.textContent = fs[0].name + " · " + bytes(fs[0].size);
+        } else {
+          var total = fs.reduce(function (s, f) { return s + f.size; }, 0);
+          name.textContent = fs.length + " images · " + bytes(total);
+        }
         err.hidden = true;
       } else {
         row.classList.remove("has");
-        name.textContent = "no image chosen";
+        name.textContent = emptyLabel || "no image chosen";
       }
     }
     input.addEventListener("change", refresh);
@@ -712,6 +724,7 @@
       }
     });
     return {
+      files: list,
       file: function () { return input.files && input.files[0]; },
       clear: function () { row.classList.remove("bad"); err.hidden = true; },
       fail: function (msg) {
@@ -722,7 +735,9 @@
 
   /* ---------------------------------------------------------------- encode */
   var encForm = document.getElementById("encode-form");
-  var encFile = fileRow("enc-file-row", "enc-file", "enc-file-name", "enc-file-err");
+  var encFile = fileRow("enc-file-row", "enc-file", "enc-file-name",
+                        "enc-file-err", "no images chosen");
+  var MAX_BATCH = 16;
   var encRun = document.getElementById("enc-run");
   var encV = document.getElementById("enc-v");
   var encOut = document.getElementById("enc-out");
@@ -732,11 +747,12 @@
     fieldClear("enc-owner-f", "enc-owner-err");
     encFile.clear();
 
-    var file = encFile.file();
+    var files = encFile.files();
     var owner = document.getElementById("enc-owner").value.trim();
     var bad = false;
-    if (!file) { encFile.fail("Choose an image to stamp"); bad = true; }
-    else if (!validImage(file)) { encFile.fail("PNG, JPEG, WebP or BMP up to 24 MB"); bad = true; }
+    if (!files.length) { encFile.fail("Choose images to stamp"); bad = true; }
+    else if (files.length > MAX_BATCH) { encFile.fail("Up to " + MAX_BATCH + " images per batch"); bad = true; }
+    else if (!files.every(validImage)) { encFile.fail("PNG, JPEG, WebP or BMP up to 24 MB each"); bad = true; }
     if (!owner) { fieldFail("enc-owner-f", "enc-owner-err", "Owner is required"); bad = true; }
     if (bad) {
       encOut.hidden = true;
@@ -745,7 +761,7 @@
     }
 
     var fd = new FormData();
-    fd.append("file", file, file.name);
+    files.forEach(function (f) { fd.append("file", f, f.name); });
     fd.append("owner", owner);
     fd.append("website", document.getElementById("enc-website").value.trim());
     fd.append("socials", document.getElementById("enc-socials").value.trim());
@@ -767,22 +783,72 @@
         });
       })
       .then(function (j) {
-        var src = "data:" + (j.content_type || "image/png") + ";base64," + j.image_base64;
+        // Single file → the flat legacy object; a batch → {count, results[]}.
+        var batch = !!j.results;
+        var results = batch ? j.results : [Object.assign({ ok: true }, j)];
+        var good = results.filter(function (r) { return r.ok; });
+        if (!good.length) {
+          throw new Error((results[0] && results[0].detail) ||
+                          "no images could be encoded");
+        }
+        var head = good[0];
+        var src = "data:" + (head.content_type || "image/png") + ";base64," + head.image_base64;
         document.getElementById("enc-img").src = src;
-        document.getElementById("enc-cap").textContent =
-          (j.filename || "watermarked") + " · " + bytes(j.bytes);
-        fillKv(document.getElementById("enc-kv"), [
-          ["PSNR", j.psnr + " dB"],
-          ["SSIM", String(j.ssim)],
-          ["Payload", j.payload_bytes + " bytes"],
-          ["Frame", j.frame_bits + " bits"]
-        ]);
+        document.getElementById("enc-cap").textContent = batch
+          ? good.length + " of " + results.length + " watermarked · showing first"
+          : (head.filename || "watermarked") + " · " + bytes(head.bytes);
+
+        if (batch) {
+          var psnrs = good.map(function (r) { return r.psnr; });
+          var avg = (psnrs.reduce(function (s, v) { return s + v; }, 0) / psnrs.length);
+          var total = good.reduce(function (s, r) { return s + r.bytes; }, 0);
+          fillKv(document.getElementById("enc-kv"), [
+            ["Watermarked", good.length + " / " + results.length],
+            ["Avg PSNR", avg.toFixed(2) + " dB"],
+            ["Total", bytes(total)],
+            ["Payload", head.payload_bytes + " bytes"]
+          ]);
+        } else {
+          fillKv(document.getElementById("enc-kv"), [
+            ["PSNR", head.psnr + " dB"],
+            ["SSIM", String(head.ssim)],
+            ["Payload", head.payload_bytes + " bytes"],
+            ["Frame", head.frame_bits + " bits"]
+          ]);
+        }
+
         var dl = document.getElementById("enc-dl");
-        dl.href = src;
-        dl.setAttribute("download", j.filename || "watermarked.png");
+        var links = document.getElementById("enc-links");
+        if (batch) {
+          dl.hidden = true;
+          links.textContent = "";
+          good.forEach(function (r) {
+            var a = document.createElement("a");
+            a.className = "btn-ghost";
+            a.href = "data:" + (r.content_type || "image/png") + ";base64," + r.image_base64;
+            a.setAttribute("download", r.filename || "watermarked.png");
+            a.textContent = (r.filename || "watermarked") + " · " + bytes(r.bytes);
+            links.appendChild(a);
+          });
+          links.hidden = false;
+        } else {
+          links.hidden = true;
+          links.textContent = "";
+          dl.hidden = false;
+          dl.href = src;
+          dl.setAttribute("download", head.filename || "watermarked.png");
+        }
         encOut.hidden = false;
-        setVerdict(encV, "good", "Watermarked",
-          "PSNR " + j.psnr + " dB · SSIM " + j.ssim + " · " + bytes(j.bytes));
+        if (batch) {
+          var failed = results.length - good.length;
+          setVerdict(encV, "good", "Watermarked " + good.length +
+            " image" + (good.length === 1 ? "" : "s"),
+            (failed ? failed + " failed · " : "") +
+            "avg PSNR " + head.psnr + " dB · " + bytes(head.bytes) + " first");
+        } else {
+          setVerdict(encV, "good", "Watermarked",
+            "PSNR " + head.psnr + " dB · SSIM " + head.ssim + " · " + bytes(head.bytes));
+        }
       })
       .catch(function (err) {
         encOut.hidden = true;

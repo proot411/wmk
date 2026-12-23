@@ -23,11 +23,12 @@ from typing import Any, Optional
 import cv2
 import numpy as np
 from fastapi import FastAPI, File, Form, HTTPException, Query, Request, UploadFile
-from fastapi.responses import HTMLResponse, JSONResponse
+from fastapi.responses import HTMLResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from . import __version__, crypto
+from .engine import EngineError
 from .image import ImageError, decode_bytes, embed_array, embed_bytes
 from .payload import Payload, PayloadError, validate_for_embedding
 from .quality import quality_report
@@ -35,6 +36,9 @@ from .quality import quality_report
 MAX_IMAGE_BYTES = 24 * 1024 * 1024
 MAX_VIDEO_BYTES = 512 * 1024 * 1024
 MAX_VIDEO_FRAMES = 300
+# Batch encoding: one payload, many images in a single request.  Bounded so
+# a request cannot pin the single worker for minutes or build a huge body.
+MAX_BATCH_FILES = 16
 ALLOWED_IMAGE_EXTS = {".png", ".jpg", ".jpeg", ".webp", ".bmp"}
 ALLOWED_VIDEO_EXTS = {".mp4", ".mkv", ".webm"}
 
@@ -137,8 +141,8 @@ def _service_index() -> dict[str, Any]:
         "redoc": "/redoc",
         "health": "/api/v1/health",
         "endpoints": {
-            "POST /api/v1/encode/image": "embed payload (unsigned; sign offline with wmark --key)",
-            "POST /api/v1/encode/image/file": "embed payload, raw image bytes out",
+            "POST /api/v1/encode/image": "embed payload in 1 image (flat JSON) or up to 16 (batch results[])",
+            "POST /api/v1/encode/image/file": "embed payload, raw image bytes out (batch: ZIP + FAILED.txt)",
             "POST /api/v1/encode/video": "embed payload across video frames",
             "POST /api/v1/decode/image": "extract + verify from an image",
             "POST /api/v1/decode/video": "extract + verify from a video",
@@ -176,7 +180,7 @@ def health() -> dict[str, Any]:
 
 @app.post("/api/v1/encode/image")
 async def encode_image(
-    file: UploadFile = File(...),
+    file: list[UploadFile] = File(...),
     owner: str = Form(...),
     website: str = Form(""),
     socials: Optional[str] = Form(None),
@@ -184,31 +188,66 @@ async def encode_image(
     message: str = Form(""),
     identifier: str = Form(""),
 ) -> JSONResponse:
-    """Embed a payload into an image; returns base64 + quality metrics.
+    """Embed a payload into one image — or many in a single request.
 
-    Use ``/encode/image/file`` when you want the raw image bytes instead.
+    One ``file`` part keeps the original flat response (base64 + quality
+    metrics).  Several ``file`` parts (up to ``MAX_BATCH_FILES``) share one
+    payload and return ``{"count", "ok", "errors", "results": [...]}`` with
+    one entry per input file; a bad file is reported in its entry instead of
+    failing the whole batch.
+
+    Use ``/encode/image/file`` when you want raw image bytes instead.
     """
-    data = await _read_upload(file, MAX_IMAGE_BYTES)
+    if not file:
+        raise HTTPException(status_code=422, detail="at least one file is required")
+    if len(file) > MAX_BATCH_FILES:
+        return _err(
+            413,
+            f"{len(file)} files given; batch limit is {MAX_BATCH_FILES}",
+            "too_many",
+        )
+    # The payload is validated once, before any file is touched: a missing
+    # owner is a 422 for the whole request in both modes.
     payload = _payload_from_form(owner, website, socials, email, message, identifier)
 
-    # NOTE: signing requires a private key, which this API deliberately does
-    # not accept.  Unsigned payloads are still fully self-describing; sign
-    # offline with `wmark encode --key ...`.
-    try:
-        img = _decode_image(data)
-        wm, frm = embed_array(img, payload)
-    except (ImageError, PayloadError, ValueError) as exc:
-        return _err(422, str(exc), "encode_failed")
-    except MemoryError:
-        return _err(507, "image too large to process", "resource")
+    if len(file) == 1:
+        f = file[0]
+        data = await _read_upload(f, MAX_IMAGE_BYTES)
+        # NOTE: signing requires a private key, which this API deliberately
+        # does not accept.  Unsigned payloads are still fully self-describing;
+        # sign offline with `wmark encode --key ...`.
+        try:
+            img, wm, frm = _embed_image(data, payload)
+        except (ImageError, PayloadError, ValueError, EngineError) as exc:
+            return _err(422, str(exc), "encode_failed")
+        except MemoryError:
+            return _err(507, "image too large to process", "resource")
 
-    ok, buf = cv2.imencode(_sniff_out_ext(file.filename), wm)
-    if not ok:
-        return _err(500, "could not encode output image", "encode_failed")
-    q = quality_report(img, wm)
+        ext = _sniff_out_ext(f.filename)
+        ok, buf = cv2.imencode(ext, wm)
+        if not ok:
+            return _err(500, "could not encode output image", "encode_failed")
+        q = quality_report(img, wm)
+        return JSONResponse(
+            content=_json_response(buf.tobytes(), q, frm, payload,
+                                   f.filename, ext),
+            headers={"X-Watermark-Frames": str(frm.L),
+                     "X-Watermark-Bits": str(frm.b)},
+        )
+
+    results = [
+        await _encode_one_entry(i, f, payload) for i, f in enumerate(file)
+    ]
+    errors = [e for e in results if not e["ok"]]
     return JSONResponse(
-        content=_json_response(buf.tobytes(), q, frm, payload, file.filename),
-        headers={"X-Watermark-Frames": str(frm.L), "X-Watermark-Bits": str(frm.b)},
+        content={
+            "count": len(results),
+            "ok": len(results) - len(errors),
+            "errors": len(errors),
+            "signed": payload.has_signature,
+            "results": results,
+        },
+        headers={"X-Watermark-Count": str(len(results))},
     )
 
 
@@ -223,6 +262,23 @@ def _out_name(name: Optional[str]) -> str:
     base = os.path.basename(name or "image")
     stem, ext = os.path.splitext(base)
     return f"{stem}_watermarked{ext or '.png'}"
+
+
+def _content_type(ext: str) -> str:
+    return {
+        ".jpg": "image/jpeg",
+        ".jpeg": "image/jpeg",
+        ".webp": "image/webp",
+        ".bmp": "image/bmp",
+    }.get(ext, "image/png")
+
+
+def _embed_image(data: bytes, payload: Payload) -> tuple[np.ndarray, np.ndarray, Any]:
+    """Decode + embed one image.  Shared by the single and batch paths so
+    both apply identical validation and error classification."""
+    img = _decode_image(data)
+    wm, frm = embed_array(img, payload)
+    return img, wm, frm
 
 
 def _decode_image(data: bytes) -> np.ndarray:
@@ -245,7 +301,8 @@ def _decode_image(data: bytes) -> np.ndarray:
 
 
 def _json_response(
-    out_bytes: bytes, q: dict, frm: Any, payload: Payload, filename: Optional[str]
+    out_bytes: bytes, q: dict, frm: Any, payload: Payload,
+    filename: Optional[str], ext: str = ".png",
 ) -> dict[str, Any]:
     # The image bytes go out as the raw body via a second endpoint style; for
     # JSON we return base64 so clients can choose.
@@ -253,7 +310,7 @@ def _json_response(
 
     return {
         "image_base64": base64.b64encode(out_bytes).decode("ascii"),
-        "content_type": "image/png",
+        "content_type": _content_type(ext),
         "bytes": len(out_bytes),
         "psnr": round(q["psnr"], 2),
         "ssim": round(q["ssim"], 4),
@@ -264,34 +321,124 @@ def _json_response(
     }
 
 
+def _batch_entry(index: int, name: Optional[str]) -> dict[str, Any]:
+    return {"index": index, "input": os.path.basename(name or f"image_{index}")}
+
+
+async def _encode_one_entry(
+    index: int, f: UploadFile, payload: Payload
+) -> dict[str, Any]:
+    """Encode one file of a batch; failures become entries, never a 500."""
+    entry = _batch_entry(index, f.filename)
+    try:
+        data = await _read_upload(f, MAX_IMAGE_BYTES)
+        img, wm, frm = _embed_image(data, payload)
+        ext = _sniff_out_ext(f.filename)
+        ok, buf = cv2.imencode(ext, wm)
+        if not ok:
+            raise ImageError("could not encode output image")
+        entry.update(_json_response(buf.tobytes(), quality_report(img, wm),
+                                    frm, payload, f.filename, ext))
+        entry["ok"] = True
+    except HTTPException as exc:
+        # upload-level rejection (size / type / empty) — scoped to this file
+        entry.update({"ok": False, "status": exc.status_code,
+                      "detail": str(exc.detail), "kind": "upload_rejected"})
+    except (ImageError, PayloadError, ValueError, EngineError) as exc:
+        entry.update({"ok": False, "detail": str(exc), "kind": "encode_failed"})
+    except MemoryError:
+        entry.update({"ok": False, "detail": "image too large to process",
+                      "kind": "resource"})
+    return entry
+
+
 @app.post("/api/v1/encode/image/file")
 async def encode_image_file(
-    file: UploadFile = File(...),
+    file: list[UploadFile] = File(...),
     owner: str = Form(...),
     website: str = Form(""),
     socials: Optional[str] = Form(None),
     email: str = Form(""),
     message: str = Form(""),
     identifier: str = Form(""),
-) -> JSONResponse:
-    """Same as ``/encode/image`` but returns raw image bytes (for <img src>)."""
-    data = await _read_upload(file, MAX_IMAGE_BYTES)
-    payload = _payload_from_form(owner, website, socials, email, message, identifier)
-    try:
-        img = _decode_image(data)
-        wm, frm = embed_array(img, payload)
-    except (ImageError, PayloadError, ValueError) as exc:
-        return _err(422, str(exc), "encode_failed")
-    ext = _sniff_out_ext(file.filename)
-    ok, buf = cv2.imencode(ext, wm)
-    if not ok:
-        return _err(500, "could not encode output image", "encode_failed")
-    from fastapi.responses import Response
+) -> Response:
+    """Same as ``/encode/image`` but returns raw image bytes.
 
+    One file in → one image out (unchanged).  Several files in (up to
+    ``MAX_BATCH_FILES``) → a ZIP of ``*_watermarked.*`` files; files that
+    fail to encode are listed in ``FAILED.txt`` inside the archive instead
+    of aborting the batch.  The payload itself is validated up front, so a
+    missing owner is still a 422 for the whole request.
+    """
+    if not file:
+        raise HTTPException(status_code=422, detail="at least one file is required")
+    if len(file) > MAX_BATCH_FILES:
+        return _err(
+            413,
+            f"{len(file)} files given; batch limit is {MAX_BATCH_FILES}",
+            "too_many",
+        )
+    payload = _payload_from_form(owner, website, socials, email, message, identifier)
+
+    if len(file) == 1:
+        f = file[0]
+        data = await _read_upload(f, MAX_IMAGE_BYTES)
+        try:
+            _, wm, _ = _embed_image(data, payload)
+        except (ImageError, PayloadError, ValueError, EngineError) as exc:
+            return _err(422, str(exc), "encode_failed")
+        ext = _sniff_out_ext(f.filename)
+        ok, buf = cv2.imencode(ext, wm)
+        if not ok:
+            return _err(500, "could not encode output image", "encode_failed")
+        return Response(
+            content=buf.tobytes(),
+            media_type=_content_type(ext),
+            headers={"Content-Disposition": f'attachment; filename="{_out_name(f.filename)}"'},
+        )
+
+    import zipfile
+
+    zbuf = io.BytesIO()
+    failures: list[str] = []
+    done: set[str] = set()
+    with zipfile.ZipFile(zbuf, "w", zipfile.ZIP_DEFLATED) as zf:
+        for i, f in enumerate(file):
+            name = os.path.basename(f.filename or f"image_{i}")
+            try:
+                data = await _read_upload(f, MAX_IMAGE_BYTES)
+                _, wm, _ = _embed_image(data, payload)
+                ext = _sniff_out_ext(f.filename)
+                ok, buf = cv2.imencode(ext, wm)
+                if not ok:
+                    raise ImageError("could not encode output image")
+            except HTTPException as exc:
+                failures.append(f"{name}: {exc.detail}")
+                continue
+            except (ImageError, PayloadError, ValueError, EngineError) as exc:
+                failures.append(f"{name}: {exc}")
+                continue
+            except MemoryError:
+                failures.append(f"{name}: image too large to process")
+                continue
+            out = _out_name(name)
+            if out in done:  # two inputs with the same name
+                out = f"{i}_{out}"
+            done.add(out)
+            zf.writestr(out, buf.tobytes())
+        if failures:
+            zf.writestr("FAILED.txt", "\n".join(failures) + "\n")
+    if not done:
+        return _err(422, failures[0] if failures else "no images encoded",
+                    "encode_failed")
     return Response(
-        content=buf.tobytes(),
-        media_type="image/png" if ext == ".png" else f"image/{ext.lstrip('.')}",
-        headers={"Content-Disposition": f'attachment; filename="{_out_name(file.filename)}"'},
+        content=zbuf.getvalue(),
+        media_type="application/zip",
+        headers={
+            "Content-Disposition": 'attachment; filename="watermarked.zip"',
+            "X-Watermark-Count": str(len(done)),
+            "X-Watermark-Failed": str(len(failures)),
+        },
     )
 
 
@@ -306,7 +453,7 @@ async def decode_image(
     key = _pubkey(pubkey)
     try:
         res = decode_bytes(data, auto=auto, provided_pubkey=key)
-    except (ImageError, ValueError) as exc:
+    except (ImageError, ValueError, EngineError) as exc:
         return _err(422, str(exc), "decode_failed")
     except MemoryError:
         return _err(507, "image too large to process", "resource")
@@ -343,7 +490,7 @@ async def verify_image(
     key = _pubkey(pubkey)
     try:
         res = decode_bytes(data, auto=auto, provided_pubkey=key)
-    except (ImageError, ValueError) as exc:
+    except (ImageError, ValueError, EngineError) as exc:
         return _err(422, str(exc), "decode_failed")
 
     if not res.found:
@@ -396,7 +543,7 @@ async def encode_video(
             f.write(data)
         try:
             info = probe(src)
-        except VideoError as exc:
+        except (VideoError, EngineError) as exc:
             return _err(422, str(exc), "probe_failed")
         if info.frames > MAX_VIDEO_FRAMES:
             return _err(
@@ -406,7 +553,7 @@ async def encode_video(
             )
         try:
             out = embed_video(src, dst, payload, max_frames=MAX_VIDEO_FRAMES)
-        except VideoError as exc:
+        except (VideoError, EngineError) as exc:
             return _err(422, str(exc), "encode_failed")
         with open(dst, "rb") as f:
             out_bytes = f.read()
@@ -446,7 +593,7 @@ async def decode_video_route(
         try:
             res = decode_video(src, max_frames=max_frames, auto=auto,
                                provided_pubkey=key)
-        except VideoError as exc:
+        except (VideoError, EngineError) as exc:
             return _err(422, str(exc), "decode_failed")
     return JSONResponse(content=res.summary())
 

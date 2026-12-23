@@ -44,6 +44,17 @@ uvicorn watermark_core.api:app --port 8000
 curl -F file=@out.png http://127.0.0.1:8000/api/v1/decode/image
 ```
 
+Encoding takes one image or many (up to 16) in a single request — repeat the
+`file` field; one file keeps the original flat response, a batch returns
+`{count, ok, errors, results[]}` with per-file status:
+
+```bash
+curl -F file=@a.png -F file=@b.jpg -F file=@c.webp -F owner="Ada" \
+  http://127.0.0.1:8000/api/v1/encode/image          # JSON (base64 per file)
+curl -F file=@a.png -F file=@b.jpg -F owner="Ada" \
+  http://127.0.0.1:8000/api/v1/encode/image/file -o out.zip   # ZIP download
+```
+
 Open `http://localhost:8000/` in a browser for the service index — the same
 paper/darkroom design as the Android app, with live health status, the endpoint
 directory, and interactive encode/decode forms that run against the API

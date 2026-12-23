@@ -3,180 +3,180 @@
     "ber": 0.0,
     "case": "pristine",
     "confidence": 0.9998,
-    "decode_seconds": 7.17,
-    "embed_seconds": 0.079,
+    "decode_seconds": 5.97,
+    "embed_seconds": 0.08,
     "error": null,
     "found": true,
     "matched": true,
     "photo": "p1015.jpg",
-    "psnr": 33.15,
+    "psnr": 33.13,
     "signature_valid": true,
     "size": [
       768,
       1024
     ],
-    "ssim": 0.9691,
-    "valid_fraction": 0.404
+    "ssim": 0.9689,
+    "valid_fraction": 0.4038
   },
   {
     "ber": 0.0,
     "case": "jpeg95",
     "confidence": 0.9992,
-    "decode_seconds": 7.37,
-    "embed_seconds": 0.079,
+    "decode_seconds": 5.99,
+    "embed_seconds": 0.08,
     "error": null,
     "found": true,
     "matched": true,
     "photo": "p1015.jpg",
-    "psnr": 33.02,
+    "psnr": 33.01,
     "signature_valid": true,
     "size": [
       768,
       1024
     ],
-    "ssim": 0.9662,
-    "valid_fraction": 0.4051
+    "ssim": 0.966,
+    "valid_fraction": 0.4052
   },
   {
     "ber": 0.0,
     "case": "jpeg85",
-    "confidence": 0.9754,
-    "decode_seconds": 6.82,
-    "embed_seconds": 0.079,
+    "confidence": 0.9753,
+    "decode_seconds": 6.15,
+    "embed_seconds": 0.08,
     "error": null,
     "found": true,
     "matched": true,
     "photo": "p1015.jpg",
-    "psnr": 32.53,
+    "psnr": 32.52,
     "signature_valid": true,
     "size": [
       768,
       1024
     ],
-    "ssim": 0.9613,
-    "valid_fraction": 0.3665
+    "ssim": 0.9611,
+    "valid_fraction": 0.367
   },
   {
-    "ber": 0.01373,
+    "ber": 0.01638,
     "case": "jpeg70",
-    "confidence": 0.9064,
-    "decode_seconds": 7.46,
-    "embed_seconds": 0.079,
+    "confidence": 0.9066,
+    "decode_seconds": 6.02,
+    "embed_seconds": 0.08,
     "error": null,
     "found": true,
     "matched": true,
     "photo": "p1015.jpg",
-    "psnr": 32.19,
+    "psnr": 32.18,
     "signature_valid": true,
     "size": [
       768,
       1024
     ],
-    "ssim": 0.9588,
-    "valid_fraction": 0.3605
+    "ssim": 0.9585,
+    "valid_fraction": 0.3604
   },
   {
-    "ber": 0.16492,
+    "ber": 0.16263,
     "case": "jpeg50",
-    "confidence": 0.649,
-    "decode_seconds": 141.73,
-    "embed_seconds": 0.079,
+    "confidence": 0.6491,
+    "decode_seconds": 121.53,
+    "embed_seconds": 0.08,
     "error": "rs decode failed: 6 of 6 codewords failed to decode",
     "found": false,
     "matched": false,
     "photo": "p1015.jpg",
-    "psnr": 27.85,
+    "psnr": 27.84,
     "signature_valid": null,
     "size": [
       768,
       1024
     ],
-    "ssim": 0.8979,
-    "valid_fraction": 0.3142
+    "ssim": 0.8977,
+    "valid_fraction": 0.3167
   },
   {
     "ber": 0.0,
     "case": "png",
     "confidence": 0.9998,
-    "decode_seconds": 7.18,
-    "embed_seconds": 0.079,
+    "decode_seconds": 6.06,
+    "embed_seconds": 0.08,
     "error": null,
     "found": true,
     "matched": true,
     "photo": "p1015.jpg",
-    "psnr": 33.15,
+    "psnr": 33.13,
     "signature_valid": true,
     "size": [
       768,
       1024
     ],
-    "ssim": 0.9691,
-    "valid_fraction": 0.404
+    "ssim": 0.9689,
+    "valid_fraction": 0.4038
   },
   {
     "ber": 0.0,
     "case": "webp95",
-    "confidence": 0.9964,
-    "decode_seconds": 7.19,
-    "embed_seconds": 0.079,
+    "confidence": 0.9958,
+    "decode_seconds": 5.98,
+    "embed_seconds": 0.08,
     "error": null,
     "found": true,
     "matched": true,
     "photo": "p1015.jpg",
-    "psnr": 32.88,
+    "psnr": 32.87,
     "signature_valid": true,
     "size": [
       768,
       1024
     ],
-    "ssim": 0.9601,
-    "valid_fraction": 0.4054
+    "ssim": 0.9599,
+    "valid_fraction": 0.4058
   },
   {
-    "ber": 0.47843,
+    "ber": 0.48669,
     "case": "resize75",
-    "confidence": 0.3625,
-    "decode_seconds": 82.98,
-    "embed_seconds": 0.079,
+    "confidence": 0.3108,
+    "decode_seconds": 68.4,
+    "embed_seconds": 0.08,
     "error": "rs decode failed: 6 of 6 codewords failed to decode",
     "found": false,
     "matched": false,
     "photo": "p1015.jpg",
-    "psnr": 35.19,
+    "psnr": 35.18,
     "signature_valid": null,
     "size": [
       576,
       768
     ],
-    "ssim": 0.9791,
-    "valid_fraction": 0.4695
+    "ssim": 0.979,
+    "valid_fraction": 0.4711
   },
   {
-    "ber": 0.49014,
+    "ber": 0.49216,
     "case": "resize50",
-    "confidence": 0.3738,
-    "decode_seconds": 40.86,
-    "embed_seconds": 0.079,
+    "confidence": 0.355,
+    "decode_seconds": 34.57,
+    "embed_seconds": 0.08,
     "error": "rs decode failed: 6 of 6 codewords failed to decode",
     "found": false,
     "matched": false,
     "photo": "p1015.jpg",
-    "psnr": 37.69,
+    "psnr": 37.67,
     "signature_valid": null,
     "size": [
       384,
       512
     ],
     "ssim": 0.9902,
-    "valid_fraction": 0.4818
+    "valid_fraction": 0.4831
   },
   {
-    "ber": 0.47139,
+    "ber": 0.49079,
     "case": "resize25",
-    "confidence": 0.4133,
-    "decode_seconds": 11.53,
-    "embed_seconds": 0.079,
-    "error": "rs decode failed: 6 of 6 codewords failed to decode",
+    "confidence": 0.33,
+    "decode_seconds": 10.17,
+    "embed_seconds": 0.08,
+    "error": "rs decode failed: 4 of 4 codewords failed to decode",
     "found": false,
     "matched": false,
     "photo": "p1015.jpg",
@@ -186,34 +186,34 @@
       192,
       256
     ],
-    "ssim": 0.9928,
-    "valid_fraction": 0.4779
+    "ssim": 0.9927,
+    "valid_fraction": 0.4714
   },
   {
-    "ber": 0.48547,
+    "ber": 0.4806,
     "case": "crop10",
     "confidence": 0.9996,
-    "decode_seconds": 6.03,
-    "embed_seconds": 0.079,
+    "decode_seconds": 4.96,
+    "embed_seconds": 0.08,
     "error": null,
     "found": true,
     "matched": true,
     "photo": "p1015.jpg",
-    "psnr": 33.18,
+    "psnr": 33.16,
     "signature_valid": true,
     "size": [
       692,
       922
     ],
-    "ssim": 0.9683,
+    "ssim": 0.968,
     "valid_fraction": 0.4041
   },
   {
-    "ber": 0.49293,
+    "ber": 0.48529,
     "case": "crop20",
     "confidence": 0.9995,
-    "decode_seconds": 5.03,
-    "embed_seconds": 0.079,
+    "decode_seconds": 4.2,
+    "embed_seconds": 0.08,
     "error": null,
     "found": true,
     "matched": true,
@@ -224,15 +224,15 @@
       616,
       820
     ],
-    "ssim": 0.9674,
-    "valid_fraction": 0.4073
+    "ssim": 0.9671,
+    "valid_fraction": 0.4051
   },
   {
-    "ber": 0.4829,
+    "ber": 0.50097,
     "case": "crop30",
     "confidence": 0.9995,
-    "decode_seconds": 3.85,
-    "embed_seconds": 0.079,
+    "decode_seconds": 3.31,
+    "embed_seconds": 0.08,
     "error": null,
     "found": true,
     "matched": true,
@@ -243,34 +243,34 @@
       538,
       718
     ],
-    "ssim": 0.9656,
-    "valid_fraction": 0.4152
+    "ssim": 0.9655,
+    "valid_fraction": 0.4139
   },
   {
     "ber": 0.0,
     "case": "crop50",
     "confidence": 0.8656,
-    "decode_seconds": 41.7,
-    "embed_seconds": 0.079,
+    "decode_seconds": 35.21,
+    "embed_seconds": 0.08,
     "error": "rs decode failed: 6 of 6 codewords failed to decode",
     "found": false,
     "matched": false,
     "photo": "p1015.jpg",
-    "psnr": 32.52,
+    "psnr": 32.49,
     "signature_valid": null,
     "size": [
       384,
       512
     ],
-    "ssim": 0.9598,
+    "ssim": 0.9594,
     "valid_fraction": 0.4668
   },
   {
-    "ber": 0.00026,
+    "ber": 0.0,
     "case": "bright+30",
     "confidence": 0.9976,
-    "decode_seconds": 7.28,
-    "embed_seconds": 0.079,
+    "decode_seconds": 6.0,
+    "embed_seconds": 0.08,
     "error": null,
     "found": true,
     "matched": true,
@@ -281,15 +281,15 @@
       768,
       1024
     ],
-    "ssim": 0.8634,
-    "valid_fraction": 0.4004
+    "ssim": 0.8632,
+    "valid_fraction": 0.4008
   },
   {
-    "ber": 0.0082,
+    "ber": 0.01032,
     "case": "contrast1.3",
     "confidence": 0.9647,
-    "decode_seconds": 7.26,
-    "embed_seconds": 0.079,
+    "decode_seconds": 6.14,
+    "embed_seconds": 0.08,
     "error": null,
     "found": true,
     "matched": true,
@@ -300,15 +300,15 @@
       768,
       1024
     ],
-    "ssim": 0.8958,
-    "valid_fraction": 0.3495
+    "ssim": 0.8955,
+    "valid_fraction": 0.3499
   },
   {
-    "ber": 0.00419,
+    "ber": 0.00262,
     "case": "contrast0.7",
     "confidence": 0.9636,
-    "decode_seconds": 7.15,
-    "embed_seconds": 0.079,
+    "decode_seconds": 5.94,
+    "embed_seconds": 0.08,
     "error": null,
     "found": true,
     "matched": true,
@@ -319,34 +319,34 @@
       768,
       1024
     ],
-    "ssim": 0.8764,
-    "valid_fraction": 0.3842
+    "ssim": 0.8763,
+    "valid_fraction": 0.3846
   },
   {
     "ber": 0.00472,
     "case": "noise8",
     "confidence": 0.9548,
-    "decode_seconds": 7.41,
-    "embed_seconds": 0.079,
+    "decode_seconds": 6.01,
+    "embed_seconds": 0.08,
     "error": null,
     "found": true,
     "matched": true,
     "photo": "p1015.jpg",
-    "psnr": 28.51,
+    "psnr": 28.5,
     "signature_valid": true,
     "size": [
       768,
       1024
     ],
-    "ssim": 0.7083,
+    "ssim": 0.7082,
     "valid_fraction": 0.404
   },
   {
-    "ber": 0.48847,
+    "ber": 0.49345,
     "case": "rot2",
-    "confidence": 0.928,
-    "decode_seconds": 148.27,
-    "embed_seconds": 0.079,
+    "confidence": 0.9277,
+    "decode_seconds": 115.29,
+    "embed_seconds": 0.08,
     "error": null,
     "found": true,
     "matched": true,
@@ -357,26 +357,26 @@
       768,
       1024
     ],
-    "ssim": 0.454,
-    "valid_fraction": 0.4673
+    "ssim": 0.4539,
+    "valid_fraction": 0.4664
   },
   {
-    "ber": 0.49117,
+    "ber": 0.50959,
     "case": "chain",
-    "confidence": 0.3527,
-    "decode_seconds": 34.71,
-    "embed_seconds": 0.079,
+    "confidence": 0.3917,
+    "decode_seconds": 29.08,
+    "embed_seconds": 0.08,
     "error": "rs decode failed: 6 of 6 codewords failed to decode",
     "found": false,
     "matched": false,
     "photo": "p1015.jpg",
-    "psnr": 37.27,
+    "psnr": 37.28,
     "signature_valid": null,
     "size": [
       346,
       462
     ],
     "ssim": 0.9882,
-    "valid_fraction": 0.4712
+    "valid_fraction": 0.4708
   }
 ]
