@@ -44,7 +44,7 @@ uvicorn watermark_core.api:app --port 8000
 curl -F file=@out.png http://127.0.0.1:8000/api/v1/decode/image
 ```
 
-Encoding takes one image or many (up to 16) in a single request — repeat the
+Encoding takes one image or many (up to 64) in a single request — repeat the
 `file` field; one file keeps the original flat response, a batch returns
 `{count, ok, errors, results[]}` with per-file status:
 

@@ -37,8 +37,9 @@ MAX_IMAGE_BYTES = 24 * 1024 * 1024
 MAX_VIDEO_BYTES = 512 * 1024 * 1024
 MAX_VIDEO_FRAMES = 300
 # Batch encoding: one payload, many images in a single request.  Bounded so
-# a request cannot pin the single worker for minutes or build a huge body.
-MAX_BATCH_FILES = 16
+# a request cannot pin the single worker for minutes or build a huge body;
+# 64 x ~3 MB PNG ≈ 250 MB worst-case JSON (base64), typical batches far less.
+MAX_BATCH_FILES = 64
 ALLOWED_IMAGE_EXTS = {".png", ".jpg", ".jpeg", ".webp", ".bmp"}
 ALLOWED_VIDEO_EXTS = {".mp4", ".mkv", ".webm"}
 
@@ -141,7 +142,7 @@ def _service_index() -> dict[str, Any]:
         "redoc": "/redoc",
         "health": "/api/v1/health",
         "endpoints": {
-            "POST /api/v1/encode/image": "embed payload in 1 image (flat JSON) or up to 16 (batch results[])",
+            "POST /api/v1/encode/image": "embed payload in 1 image (flat JSON) or up to 64 (batch results[])",
             "POST /api/v1/encode/image/file": "embed payload, raw image bytes out (batch: ZIP + FAILED.txt)",
             "POST /api/v1/encode/video": "embed payload across video frames",
             "POST /api/v1/decode/image": "extract + verify from an image",

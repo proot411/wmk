@@ -198,6 +198,8 @@
   .out-cap { margin-top: 8px; }
   .out-kv { margin-top: 14px; border-top: 1px solid var(--hairline); }
   .out .btn-ghost { margin-top: 16px; }
+  .out .btn-run { margin-top: 16px; }
+  .out .btn-run[disabled] { opacity: 0.6; cursor: wait; }
   /* batch results: one download row per encoded file */
   .out-links { margin-top: 16px; display: flex; flex-direction: column; gap: 8px; }
   .out-links .btn-ghost { margin-top: 0; height: 40px; font-size: 13px; }
@@ -430,7 +432,7 @@
             <span class="mono-label file-btn">Choose images</span>
             <span class="mono-value file-name" id="enc-file-name">no images chosen</span>
           </div>
-          <span class="mono-label err" id="enc-file-err" hidden>Choose up to 16 PNG, JPEG, WebP or BMP images, 24 MB each</span>
+          <span class="mono-label err" id="enc-file-err" hidden>Choose up to 64 PNG, JPEG, WebP or BMP images, 24 MB each</span>
 
           <div class="field" id="enc-owner-f">
             <label class="mono-label" for="enc-owner">Owner · required</label>
@@ -479,6 +481,7 @@
             <div class="mono-note out-cap" id="enc-cap"></div>
             <div class="out-kv" id="enc-kv"></div>
             <a class="btn-ghost" id="enc-dl" download>Download image</a>
+            <button type="button" class="btn-run" id="enc-dl-zip" hidden>Download all (ZIP)</button>
             <div class="out-links" id="enc-links" hidden></div>
           </div>
 
@@ -737,7 +740,9 @@
   var encForm = document.getElementById("encode-form");
   var encFile = fileRow("enc-file-row", "enc-file", "enc-file-name",
                         "enc-file-err", "no images chosen");
-  var MAX_BATCH = 16;
+  var MAX_BATCH = 64;
+  var encDlZip = document.getElementById("enc-dl-zip");
+  var encFd = null;  // last submitted FormData, reused for the ZIP download
   var encRun = document.getElementById("enc-run");
   var encV = document.getElementById("enc-v");
   var encOut = document.getElementById("enc-out");
@@ -768,6 +773,7 @@
     fd.append("email", document.getElementById("enc-email").value.trim());
     fd.append("message", document.getElementById("enc-message").value);
     fd.append("identifier", document.getElementById("enc-identifier").value.trim());
+    encFd = fd;
 
     encRun.disabled = true; encRun.textContent = "Encoding…";
     encOut.hidden = true;
@@ -821,6 +827,7 @@
         var links = document.getElementById("enc-links");
         if (batch) {
           dl.hidden = true;
+          encDlZip.hidden = false;
           links.textContent = "";
           good.forEach(function (r) {
             var a = document.createElement("a");
@@ -832,6 +839,7 @@
           });
           links.hidden = false;
         } else {
+          encDlZip.hidden = true;
           links.hidden = true;
           links.textContent = "";
           dl.hidden = false;
@@ -856,6 +864,43 @@
       })
       .finally(function () {
         encRun.disabled = false; encRun.textContent = "Encode";
+      });
+  });
+
+  /* batch: one click packs every watermarked file into a single ZIP
+     (server-side /encode/image/file with the same FormData) */
+  encDlZip.addEventListener("click", function () {
+    if (!encFd) return;
+    var label = "Download all (ZIP)";
+    encDlZip.disabled = true;
+    encDlZip.textContent = "Packaging…";
+    fetch("/api/v1/encode/image/file", { method: "POST", body: encFd })
+      .then(function (r) {
+        if (!r.ok) {
+          return r.json().catch(function () { return null; }).then(function (j) {
+            throw new Error(j && j.detail ? String(j.detail) : "HTTP " + r.status);
+          });
+        }
+        return r.blob();
+      })
+      .then(function (blob) {
+        var url = URL.createObjectURL(blob);
+        var a = document.createElement("a");
+        a.href = url;
+        a.download = "watermarked.zip";
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(function () { URL.revokeObjectURL(url); }, 10000);
+        setVerdict(encV, "good", "ZIP downloaded",
+          bytes(blob.size) + " · every watermarked file in one archive");
+      })
+      .catch(function (err) {
+        setVerdict(encV, "bad", "ZIP failed", err.message || "request failed");
+      })
+      .finally(function () {
+        encDlZip.disabled = false;
+        encDlZip.textContent = label;
       });
   });
 

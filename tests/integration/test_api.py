@@ -80,6 +80,11 @@ def test_index_has_encode_decode_forms():
     for fid in ("enc-file", "enc-owner", "dec-file", "dec-key",
                 "enc-run", "dec-run", "enc-v", "dec-v", "sig-v"):
         assert f'id="{fid}"' in html, fid
+    # multi-select input + the batch "download all" button
+    i = html.index('id="enc-file"')
+    enc_input = html[html.rindex("<input", 0, i):html.index(">", i)]
+    assert "multiple" in enc_input, enc_input
+    assert 'id="enc-dl-zip"' in html
 
 
 def test_index_serves_json_to_api_clients():
@@ -307,12 +312,14 @@ def test_encode_batch_reports_per_file_failure(sample_png):
     assert bad["detail"] and "could not decode" in bad["detail"]
 
 
-def test_encode_batch_rejects_too_many_files(sample_png):
-    pairs = [(f"{i}.png", sample_png) for i in range(17)]
+def test_encode_batch_rejects_too_many_files():
+    """65 > MAX_BATCH_FILES (64): rejected before any file is read."""
+    pairs = [(f"{i}.png", b"x") for i in range(65)]
     r = client.post("/api/v1/encode/image", files=_batch(pairs),
                     data={"owner": "alice"})
     assert r.status_code == 413
     assert r.json()["kind"] == "too_many"
+    assert "64" in r.json()["detail"]
 
 
 def test_encode_batch_validates_payload_before_files(sample_png):
